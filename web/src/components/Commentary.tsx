@@ -3,6 +3,7 @@ import type { ObsStatus, ProductionState } from '../../../shared/types';
 import type { Corner, HostMode, HostPlacement } from '../../../shared/host';
 import { CORNER_LABEL, hostOf } from '../../../shared/host';
 import { send } from '../api';
+import { Icon } from '../theme/Icon';
 import { CamVideo, startCam, useCommentaryCam } from './CommentaryCam';
 import { formatUi } from '../formats';
 
@@ -83,8 +84,9 @@ export function CommentaryBar({ production, obs }: { production: ProductionState
                 onClick={() => setPreview({ mode: m.mode })}
                 title={m.key ? `Taste ${m.key}` : undefined}
               >
-                {m.key && <kbd>{m.key}</kbd>}
+                {preview.mode === m.mode && <Icon name="check" size={18} />}
                 {m.label}
+                {m.key && <kbd>{m.key}</kbd>}
               </button>
             ))}
           </div>
@@ -108,9 +110,9 @@ export function CommentaryBar({ production, obs }: { production: ProductionState
         <div className="commentary-row">
           <span className="muted small label">Bild</span>
           <span className="muted small">Live aus der OBS-Szene „{c.obsScene}“ (virtuelle Kamera von OBS)</span>
-          {obsLive && !obs?.virtualCam && <span className="pill warn">Virtuelle Kamera in OBS aus</span>}
-          {cam.stream && <span className="pill good">live</span>}
-          {cam.error && <span className="pill bad">{cam.error}</span>}
+          {obsLive && !obs?.virtualCam && <span className="chip status warn">Virtuelle Kamera in OBS aus</span>}
+          {cam.stream && <span className="chip status good">live</span>}
+          {cam.error && <span className="chip status bad">{cam.error}</span>}
         </div>
 
         <div className="commentary-row">

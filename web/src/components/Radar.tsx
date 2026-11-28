@@ -1,4 +1,5 @@
 import type { FeedState, ProductionState } from '../../../shared/types';
+import { Icon } from '../theme/Icon';
 import { send } from '../api';
 import { clockTime } from '../../../shared/format';
 
@@ -19,7 +20,10 @@ export function Radar({ production, feeds, toPreview }: Props) {
   return (
     <section className="panel radar">
       <div className="panel-head">
-        <h3>Highlight-Radar</h3>
+        <h3>
+          <Icon name="radar" size={20} />
+          Highlight-Radar
+        </h3>
         <span className="muted small">Vorschlag – die Regie entscheidet</span>
       </div>
       {ranked.length === 0 && <p className="muted empty-note">Gerade nichts Besonderes los.</p>}
@@ -85,7 +89,10 @@ export function Alerts({
   return (
     <section className="panel alerts">
       <div className="panel-head">
-        <h3>Meldungen</h3>
+        <h3>
+          <Icon name="notifications" size={20} />
+          Meldungen
+        </h3>
         {production.alerts.length > 0 && (
           <button className="mini" onClick={() => send('alerts.clear')}>
             Alle weg

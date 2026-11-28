@@ -73,6 +73,8 @@ Feeds ohne `source` in der Konfiguration legt ueBroadcast nicht selbst an. Eine 
 
 ## Bedienung der Regie
 
+Die Oberfläche folgt [Material Design 3](https://m3.material.io): Links sitzt die Navigationsleiste (auf schmalen Bildschirmen unten), oben die Kopfleiste mit Simulation, Autopilot, OBS- und Server-Status. Über das Symbol unten in der Navigationsleiste wechselt das Farbschema zwischen **Dunkel**, **Hell** und **Wie System**; die Wahl bleibt im Browser gespeichert. Videoflächen (Monitore, Kacheln) bleiben in jedem Schema dunkel, Programm ist immer Rot, Vorschau immer Grün.
+
 | Aktion                         | Maus                                        | Tastatur                               |
 | ------------------------------ | ------------------------------------------- | -------------------------------------- |
 | Layout für die Vorschau wählen | Layout-Leiste                               | `Q` `W` `E` `R` `T` `Y` (siehe Knöpfe) |
@@ -165,6 +167,14 @@ cd launcher/windows
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ../../ueBroadcast.exe .
 ```
 
+Farben und Symbole der Oberfläche werden erzeugt: `web/src/theme/tokens.css` aus der Grundfarbe `#2F5FD0` (M3 Tonal Spot, plus feste Farben für Programm, Vorschau und Warnung), `web/src/theme/icons.ts` aus den Material Symbols (Rounded). Zum Ändern die Werte in `tools/m3-theme.mts` bzw. `tools/m3-icons.mts` anpassen und neu erzeugen:
+
+```bash
+npm install --no-save @material/material-color-utilities@0.4.0 @material-symbols/svg-400@0.49.0
+npx tsx tools/m3-theme.mts
+npx tsx tools/m3-icons.mts
+```
+
 ```bash
 npm run dev        # Server mit Neustart bei Änderungen + Oberfläche mit Hot-Reload auf http://localhost:5173
 npm test           # Tests (Layouts, Autopilot, SM64-Logik, Radar, Produktion, Relay)
@@ -183,11 +193,12 @@ server/
   http.ts          HTTP-API + WebSocket
 web/src/
   components/      Regie: Monitore, Multiview, Radar, Meldungen, Werkzeuge
+  theme/           Material-3-Farben (tokens.css), Symbole, Farbschema-Umschaltung
   formats/         Format-Bedienfelder und Overlay-Bausteine
   overlay/         OBS-Overlay
 shared/            Typen und Helfer für Server und Browser
 productions/       Produktionen (eine JSON-Datei je Produktion)
-tools/             Split-Relay für die Runner
+tools/             Split-Relay für die Runner, Generatoren für Farben und Symbole
 ```
 
 Technik: TypeScript durchgehend, Node.js-Server (`ws`, `obs-websocket-js`), Oberfläche mit React und Vite. Server und Browser teilen sich die Typen in `shared/`.

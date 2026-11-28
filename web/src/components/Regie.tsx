@@ -7,6 +7,7 @@ import { Multiview } from './Multiview';
 import { Alerts, Radar } from './Radar';
 import { ToolsPanel } from './ToolsPanel';
 import { formatUi } from '../formats';
+import { Icon } from '../theme/Icon';
 
 const LIVE_MONITORS_KEY = 'ueb.liveMonitors';
 
@@ -146,9 +147,11 @@ export function Regie({ state, production, offset }: Props) {
           />
           <div className="take-col">
             <button className="take" onClick={() => send('take')} title="Enter oder Leertaste">
+              <Icon name="play_arrow" filled size={32} />
               TAKE
             </button>
             <button className="btn ghost small" onClick={() => send('preview.fromProgram')}>
+              <Icon name="arrow_back" size={18} />
               Programm → Vorschau
             </button>
             <div className="muted small center">
@@ -163,10 +166,17 @@ export function Regie({ state, production, offset }: Props) {
                 title="Taste L"
                 aria-pressed={production.graphics.boardFull}
               >
-                <kbd>L</kbd> Tabelle Vollbild
+                <Icon name="leaderboard" size={18} />
+                Tabelle Vollbild
+                <kbd>L</kbd>
               </button>
             )}
-            {production.autopilot && <div className="pill warn">Autopilot aktiv</div>}
+            {production.autopilot && (
+              <div className="chip status warn">
+                <Icon name="smart_toy" size={18} />
+                Autopilot aktiv
+              </div>
+            )}
           </div>
           <Monitor
             kind="program"
@@ -191,11 +201,13 @@ export function Regie({ state, production, offset }: Props) {
           {production.layouts.map((l) => (
             <button
               key={l.id}
-              className={production.preview.layoutId === l.id ? 'active' : ''}
+              className={`chip filter ${production.preview.layoutId === l.id ? 'selected' : ''}`}
+              aria-pressed={production.preview.layoutId === l.id}
               onClick={() => send('preview.layout', { layoutId: l.id })}
             >
-              {l.hotkey && <kbd>{l.hotkey.toUpperCase()}</kbd>}
+              {production.preview.layoutId === l.id && <Icon name="check" size={18} />}
               {l.name}
+              {l.hotkey && <kbd>{l.hotkey.toUpperCase()}</kbd>}
             </button>
           ))}
           <span className="hint muted small">

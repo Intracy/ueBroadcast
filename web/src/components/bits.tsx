@@ -1,5 +1,6 @@
 import type { FeedInsight, TimerInfo } from '../../../shared/types';
 import { formatDelta, formatDuration, timerValue } from '../../../shared/format';
+import { Icon } from '../theme/Icon';
 
 export function TimerText({ timer, now, offset }: { timer: TimerInfo | null; now: number; offset: number }) {
   const v = timerValue(timer, now, offset);
@@ -35,11 +36,15 @@ export function Toggle({
 }) {
   return (
     <label className="toggle-row">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <span className="switch" aria-hidden />
-      <span>
+      <span className="toggle-text">
         {label}
         {hint && <small className="muted block">{hint}</small>}
+      </span>
+      <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span className="m3-switch" aria-hidden>
+        <span className="m3-switch-handle">
+          <Icon name="check" size={16} />
+        </span>
       </span>
     </label>
   );

@@ -37,7 +37,7 @@ export function ToolsPanel({ state, production, now, offset }: Props) {
             className={tab === t.id ? 'active' : ''}
             onClick={() => setTab(t.id)}
           >
-            {t.label}
+            <span className="tab-content">{t.label}</span>
           </button>
         ))}
       </div>

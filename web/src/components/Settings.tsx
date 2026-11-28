@@ -12,6 +12,7 @@ import { ingestAddresses, nextFeedId } from '../../../shared/settings';
 import { formatDuration, parseDuration } from '../../../shared/format';
 import { apiRequest, pushToast, send } from '../api';
 import { Toggle } from './bits';
+import { Icon, type IconName } from '../theme/Icon';
 
 interface Props {
   state: AppState;
@@ -49,14 +50,14 @@ export function Settings({ state, tab, go }: Props) {
   const production = state.production;
   const isSm64 = production?.format === 'sm64-marathon';
   const feedWord = isSm64 ? 'Runner' : 'Feeds';
-  const tabs = [
+  const tabs: Array<{ id: string; label: string; icon: IconName }> = [
     ...(production
       ? [
-          { id: 'runner', label: feedWord },
-          { id: 'produktion', label: 'Produktion' },
+          { id: 'runner', label: feedWord, icon: 'sports_esports' as IconName },
+          { id: 'produktion', label: 'Produktion', icon: 'tune' as IconName },
         ]
       : []),
-    { id: 'obs', label: 'OBS-Verbindung' },
+    { id: 'obs', label: 'OBS-Verbindung', icon: 'videocam' as IconName },
   ];
   const active = tabs.some((t) => t.id === tab) ? tab! : tabs[0].id;
 
@@ -119,7 +120,6 @@ export function Settings({ state, tab, go }: Props) {
     <main className="settings">
       <header className="settings-head">
         <div>
-          <h2>Einstellungen</h2>
           <p className="muted">
             {production ? (
               <>
@@ -139,8 +139,11 @@ export function Settings({ state, tab, go }: Props) {
               className={active === t.id ? 'active' : ''}
               onClick={() => go(`einstellungen/${t.id}`)}
             >
-              {t.label}
-              {t.id === 'runner' && prodDraft && <span className="count">{prodDraft.feeds.length}</span>}
+              <span className="tab-content">
+                <Icon name={t.icon} filled={active === t.id} size={20} />
+                {t.label}
+                {t.id === 'runner' && prodDraft && <span className="count">{prodDraft.feeds.length}</span>}
+              </span>
             </button>
           ))}
         </nav>
@@ -171,14 +174,16 @@ export function Settings({ state, tab, go }: Props) {
       )}
 
       <div className={`savebar ${dirty || error ? 'show' : ''}`} role="region" aria-label="Speichern">
-        <span className={error ? 'bad-text' : ''}>
+        <span className={`savebar-text ${error ? 'bad-text' : ''}`}>
+          <Icon name={error ? 'error' : 'info'} size={20} />
           {error ?? (dirty ? 'Ungespeicherte Änderungen' : 'Alles gespeichert')}
         </span>
         <div className="row">
-          <button className="btn" onClick={discard} disabled={!dirty || saving}>
+          <button className="btn ghost" onClick={discard} disabled={!dirty || saving}>
             Verwerfen
           </button>
           <button className="btn primary" onClick={save} disabled={!dirty || saving}>
+            <Icon name="save" size={18} />
             {saving ? 'Speichere …' : 'Speichern'}
           </button>
         </div>

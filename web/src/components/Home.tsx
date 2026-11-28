@@ -1,5 +1,6 @@
 import type { AppState } from '../../../shared/types';
 import { send } from '../api';
+import { Icon } from '../theme/Icon';
 
 export function Home({ state, go }: { state: AppState; go: (r: string) => void }) {
   const activeId = state.production?.id;
@@ -7,8 +8,9 @@ export function Home({ state, go }: { state: AppState; go: (r: string) => void }
     <main className="home">
       <section>
         <div className="section-head">
-          <h2>Produktionen</h2>
+          <h2>Aktive und verfügbare Produktionen</h2>
           <button className="btn ghost" onClick={() => send('productions.reload')}>
+            <Icon name="refresh" size={18} />
             Neu laden
           </button>
         </div>
@@ -23,7 +25,12 @@ export function Home({ state, go }: { state: AppState; go: (r: string) => void }
               <article key={p.id} className={`card ${active ? 'active' : ''}`}>
                 <div className="card-head">
                   <h3>{p.name}</h3>
-                  {active && <span className="pill good">aktiv</span>}
+                  {active && (
+                    <span className="chip status good">
+                      <Icon name="check_circle" size={18} />
+                      aktiv
+                    </span>
+                  )}
                 </div>
                 <div className="muted small">
                   {p.formatName} · {p.feedCount} Feeds · <code>{p.id}</code>
@@ -32,11 +39,12 @@ export function Home({ state, go }: { state: AppState; go: (r: string) => void }
                 <div className="card-actions">
                   {active ? (
                     <button className="btn primary" onClick={() => go('regie')}>
+                      <Icon name="live_tv" size={18} />
                       Zur Regie
                     </button>
                   ) : (
                     <button
-                      className="btn"
+                      className="btn tonal"
                       onClick={() => {
                         send('production.activate', { id: p.id });
                         go('regie');
@@ -71,7 +79,7 @@ export function Home({ state, go }: { state: AppState; go: (r: string) => void }
         </p>
         <div className="cards">
           {state.formats.map((f) => (
-            <article key={f.id} className="card flat">
+            <article key={f.id} className="card outlined">
               <h3>{f.name}</h3>
               <div className="muted small">
                 <code>{f.id}</code>
