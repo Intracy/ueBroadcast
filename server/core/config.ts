@@ -1,12 +1,30 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { LayoutDef } from '../../shared/types';
 import type { Corner } from '../../shared/host';
 
 export const ROOT_DIR = resolve(import.meta.dirname, '..', '..');
-export const PRODUCTIONS_DIR = join(ROOT_DIR, 'productions');
-export const DATA_DIR = join(ROOT_DIR, 'data');
+/** Mitgelieferte Beispiel-Produktionen im Quellcode */
+export const BUNDLED_PRODUCTIONS_DIR = join(ROOT_DIR, 'productions');
+/** Produktionen und Laufzeitdaten lassen sich verlegen, z. B. in ein Docker-Volume */
+export const PRODUCTIONS_DIR = process.env.UEB_PRODUCTIONS_DIR
+  ? resolve(process.env.UEB_PRODUCTIONS_DIR)
+  : BUNDLED_PRODUCTIONS_DIR;
+export const DATA_DIR = process.env.UEB_DATA_DIR ? resolve(process.env.UEB_DATA_DIR) : join(ROOT_DIR, 'data');
 export const WEB_DIST_DIR = join(ROOT_DIR, 'dist', 'web');
+
+/**
+ * Liegen die Produktionen in einem eigenen Ordner (Docker-Volume) und ist er noch leer,
+ * werden die mitgelieferten Beispiele hineinkopiert. Vorhandene Dateien bleiben unberührt.
+ */
+export function seedProductions(target = PRODUCTIONS_DIR, source = BUNDLED_PRODUCTIONS_DIR): string[] {
+  if (resolve(target) === resolve(source) || !existsSync(source)) return [];
+  mkdirSync(target, { recursive: true });
+  if (readdirSync(target).some((f) => f.endsWith('.json'))) return [];
+  const copied = readdirSync(source).filter((f) => f.endsWith('.json'));
+  for (const f of copied) copyFileSync(join(source, f), join(target, f));
+  return copied;
+}
 
 /** Lädt eine .env-Datei (KEY=VALUE) in process.env, ohne vorhandene Werte zu überschreiben. */
 export function loadEnvFile(path = join(ROOT_DIR, '.env')): void {

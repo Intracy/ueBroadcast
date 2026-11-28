@@ -40,6 +40,51 @@ npm start
 
 Dann im Browser **http://localhost:4400** öffnen. Ohne weitere Einstellungen läuft alles im **Simulationsmodus**: zehn simulierte Runner spielen Mario 64 mit sechsfacher Geschwindigkeit, inklusive Splits, Resets, PBs und Feed-Ausfällen. So lässt sich die Regie ohne OBS und ohne Runner ausprobieren und proben.
 
+### Auf der Synology NAS (Docker)
+
+Eine einzige geplante Aufgabe installiert ueBroadcast beim ersten Lauf als Docker-Container und hält es danach aktuell. Git und SSH sind nicht nötig, nur der **Container Manager** (Paketzentrum).
+
+1. **File Station:** Ordner `docker/uebroadcast` anlegen (liegt dann unter `/volume1/docker/uebroadcast`).
+2. **Systemsteuerung → Aufgabenplaner → Erstellen → Geplante Aufgabe → Benutzerdefiniertes Skript**
+   - _Allgemein:_ Name `ueBroadcast Update`, Benutzer **root**
+   - _Zeitplan:_ täglich, z. B. 05:00 Uhr (oder stündlich – ein Lauf ohne neue Version dauert nur eine Sekunde)
+   - _Aufgabeneinstellungen:_ „Ausführungsdetails per E-Mail senden“ und „nur wenn das Skript abnormal beendet wird“ aktivieren
+   - _Benutzerdefiniertes Skript:_
+     ```bash
+     BASE=/volume1/docker/uebroadcast
+     mkdir -p "$BASE"
+     [ -f "$BASE/uebroadcast-update.sh" ] || curl -fsSL https://raw.githubusercontent.com/Intracy/ueBroadcast/main/nas/uebroadcast-update.sh -o "$BASE/uebroadcast-update.sh"
+     bash "$BASE/uebroadcast-update.sh"
+     ```
+3. Aufgabe markieren → **Ausführen**. Der erste Lauf baut das Image (je nach NAS 3 bis 10 Minuten). Danach läuft die Regie unter **`http://<NAS-IP>:4400`** und startet mit dem NAS automatisch.
+4. In der Regie **Einstellungen → OBS-Verbindung**: Adresse `ws://<IP des OBS-Rechners>:4455` und Passwort eintragen, dann **OBS einrichten**. Die Browserquellen in OBS laden Overlay und Player dann vom NAS.
+
+Was das Skript bei jedem Lauf macht:
+
+- Es fragt bei GitHub den neuesten Stand von `main` ab. Ist nichts neu und der Container läuft, endet es sofort.
+- Gibt es etwas Neues, sichert es `data/`, lädt den Quellcode, baut das Image und startet den Container neu. Antwortet er danach nicht innerhalb von 90 Sekunden, **stellt es automatisch die vorige Version** samt Daten wieder her und meldet sich per E-Mail. Ein fehlgeschlagener Build lässt die laufende Version unangetastet.
+- Läuft der Container nicht (z. B. von Hand gestoppt), startet es ihn wieder. Das Skript aktualisiert sich selbst mit.
+
+Im Ordner liegen danach:
+
+| Pfad                | Inhalt                                                                                                     |
+| ------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `data/productions/` | Produktionen (beim ersten Start die Beispiele) – bleibt bei Updates erhalten                               |
+| `data/state/`       | Regie-Zustand, Runs, gespeicherte OBS-Verbindung – bleibt erhalten                                         |
+| `data/backup/`      | Sicherung von `data/` vor jedem Update (die letzten fünf)                                                  |
+| `.env`              | `UEB_PORT`, `UEB_PUBLIC_URL` (beim ersten Lauf mit der NAS-IP angelegt), optional `OBS_URL`, Twitch-Tokens |
+| `app/`, `logs/`     | aktuelle Version und `update.log`                                                                          |
+
+Der Container heißt im Container Manager **uebroadcast**. Sofort aktualisieren: Aufgabe ausführen. Neu bauen erzwingen: `bash "$BASE/uebroadcast-update.sh" --force`. Eigene Produktionen vom Mac übernehmen: die JSON-Dateien per File Station nach `data/productions/` hochladen und in der Regie unter **Produktionen → Neu laden** einlesen.
+
+Gut zu wissen:
+
+- **Ein Server pro OBS:** Läuft ueBroadcast auf dem NAS, den Starter auf dem Mac nicht zusätzlich öffnen – sonst steuern zwei Regien dasselbe OBS.
+- **Kommentar-Kamera im Regie-Browser:** Browser geben Kameras (auch die virtuelle Kamera von OBS) nur unter `localhost` oder `https://` frei. Über `http://<NAS-IP>:4400` bleibt das Kommentar-Vorschaubild deshalb leer; Programm und OBS sind davon nicht betroffen. Abhilfe: die Regie per HTTPS öffnen (z. B. `tailscale serve` auf dem NAS oder Reverse Proxy in DSM mit Zertifikat) oder in Chrome unter `chrome://flags/#unsafely-treat-insecure-origin-as-secure` die NAS-Adresse eintragen.
+- Das Skript lädt als root Code aus diesem Repository. Wer Updates lieber selbst freigibt, deaktiviert die Aufgabe und führt sie nur bei Bedarf von Hand aus.
+
+Ohne Aufgabenplaner, mit Docker Compose: `docker compose up -d --build` im Repo-Ordner (vorher in `docker-compose.yml` die NAS-IP eintragen).
+
 ## Einstellungen
 
 Über den Knopf **Einstellungen** oben rechts (oder einen Klick auf den OBS-Status) öffnet sich die Einstellungsseite mit drei Reitern:
@@ -199,6 +244,7 @@ web/src/
 shared/            Typen und Helfer für Server und Browser
 productions/       Produktionen (eine JSON-Datei je Produktion)
 tools/             Split-Relay für die Runner, Generatoren für Farben und Symbole
+nas/               Installations- und Update-Skript für die Synology (Aufgabenplaner)
 ```
 
 Technik: TypeScript durchgehend, Node.js-Server (`ws`, `obs-websocket-js`), Oberfläche mit React und Vite. Server und Browser teilen sich die Typen in `shared/`.

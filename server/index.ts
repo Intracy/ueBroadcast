@@ -1,9 +1,11 @@
-import { loadEnvFile, readAppConfig } from './core/config';
+import { loadEnvFile, readAppConfig, seedProductions, PRODUCTIONS_DIR } from './core/config';
 import { UebApp, VERSION } from './core/app';
 import { applyStoredSettings } from './core/settings';
 import { createHttpServer } from './http';
 
 loadEnvFile();
+const seeded = seedProductions();
+if (seeded.length) console.log(`Beispiel-Produktionen nach ${PRODUCTIONS_DIR} kopiert: ${seeded.join(', ')}`);
 const cfg = applyStoredSettings(readAppConfig());
 const app = new UebApp(cfg);
 app.start();

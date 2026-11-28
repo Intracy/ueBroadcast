@@ -1,0 +1,21 @@
+# ueBroadcast mit Docker Compose: docker compose up -d --build
+# Auf der Synology übernimmt das nas/uebroadcast-update.sh (Aufgabenplaner) – siehe README.
+services:
+  uebroadcast:
+    build: .
+    image: uebroadcast:latest
+    container_name: uebroadcast
+    restart: unless-stopped
+    # Host-Netzwerk: die Regie ist unter http://<NAS-IP>:4400 erreichbar,
+    # und der Server erreicht OBS (ws://<Mac-IP>:4455) und den Ingest-Server direkt im Heimnetz.
+    network_mode: host
+    environment:
+      - UEB_PORT=4400
+      - TZ=Europe/Berlin
+      # Adresse, unter der OBS die Overlay-Seiten lädt – die IP des NAS:
+      - UEB_PUBLIC_URL=http://192.168.0.10:4400
+      # OBS (oder später in der Regie unter Einstellungen → OBS-Verbindung):
+      # - OBS_URL=ws://192.168.0.20:4455
+      # - OBS_PASSWORD=
+    volumes:
+      - ./data:/data
