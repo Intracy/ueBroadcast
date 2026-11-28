@@ -13,14 +13,32 @@ Weitere Event-Formate lassen sich ergänzen, ohne den Kern anzufassen – siehe 
 
 ## Schnellstart
 
-Voraussetzung: [Node.js](https://nodejs.org) ab Version 20.19.
+Voraussetzung: [Node.js](https://nodejs.org) ab Version 20.19 (die Starter bieten die Installation an, falls es fehlt).
+
+### Mit einem Doppelklick
+
+| System  | Datei                             | Erster Start                                                                                                                                         |
+| ------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| macOS   | **„ueBroadcast starten.command“** | Bei „nicht verifizierter Entwickler“: Rechtsklick → Öffnen → Öffnen. Fehlt Node.js, installiert das Skript es per Homebrew.                          |
+| Windows | **„ueBroadcast.exe“**             | Bei „Der Computer wurde durch Windows geschützt“: „Weitere Informationen“ → „Trotzdem ausführen“. Fehlt Node.js, installiert die .exe es per winget. |
+
+Beide Starter machen dasselbe:
+
+1. OBS starten, falls es installiert ist und noch nicht läuft (OBS bleibt nach dem Beenden von ueBroadcast offen)
+2. beim ersten Mal bzw. nach Updates die Pakete installieren
+3. die Oberfläche bauen und den ueBroadcast-Server starten
+4. die Regie im Browser öffnen, sobald der Server bereit ist
+
+Läuft ueBroadcast schon, öffnen sie nur die Regie. Beenden: das Starter-Fenster schließen oder Strg/Ctrl+C. In der Datei `.env` lassen sich `UEB_PORT=4400` (Port) und `UEB_START_OBS=0` (OBS nicht mitstarten) setzen. Die Starter müssen im ueBroadcast-Ordner liegen (z. B. nach „Code → Download ZIP“ auf GitHub und Entpacken).
+
+### Im Terminal
 
 ```bash
 npm install
 npm start
 ```
 
-Dann im Browser **http://localhost:4400** öffnen. Auf dem Mac geht es auch per Doppelklick auf **„ueBroadcast starten.command“** – das Skript installiert beim ersten Mal die Pakete und öffnet den Browser. Ohne weitere Einstellungen läuft alles im **Simulationsmodus**: zehn simulierte Runner spielen Mario 64 mit sechsfacher Geschwindigkeit, inklusive Splits, Resets, PBs und Feed-Ausfällen. So lässt sich die Regie ohne OBS und ohne Runner ausprobieren und proben.
+Dann im Browser **http://localhost:4400** öffnen. Ohne weitere Einstellungen läuft alles im **Simulationsmodus**: zehn simulierte Runner spielen Mario 64 mit sechsfacher Geschwindigkeit, inklusive Splits, Resets, PBs und Feed-Ausfällen. So lässt sich die Regie ohne OBS und ohne Runner ausprobieren und proben.
 
 ## Einstellungen
 
@@ -139,6 +157,13 @@ Damit die Runner die Regie erreichen, muss ueBroadcast von außen erreichbar sei
 Optional in der `.env`: `TWITCH_CLIENT_ID`, `TWITCH_ACCESS_TOKEN` (User-Token mit Scope `channel:manage:broadcast`) und `TWITCH_BROADCASTER_ID`. Dann setzt ueBroadcast Stream-Marker (manuell und mit `twitch.autoMarkers` automatisch bei PBs und Event-Bestzeiten) und kann den Titel ändern. Ohne Zugangsdaten landen Marker nur im Logbuch.
 
 ## Entwicklung
+
+Der Windows-Starter liegt als Go-Quelltext in `launcher/windows` (nur Standardbibliothek). Neu bauen – auch von macOS oder Linux aus:
+
+```bash
+cd launcher/windows
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ../../ueBroadcast.exe .
+```
 
 ```bash
 npm run dev        # Server mit Neustart bei Änderungen + Oberfläche mit Hot-Reload auf http://localhost:5173
