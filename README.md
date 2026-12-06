@@ -109,6 +109,7 @@ Das Einrichten legt in OBS an (mehrfach ausführbar, ändert nichts doppelt):
 
 - zwei Szenen **„ueB Programm A“** und **„ueB Programm B“**,
 - je Feed eine Quelle **„ueB Feed &lt;id&gt;“** (Medienquelle für SRT/RTMP, Browserquelle z. B. für VDO.Ninja),
+- die Browserquelle **„ueB Hintergrund“** ganz unten (Event-Hintergrund mit Logo in der freien Fläche),
 - die Browserquelle **„ueB Overlay“** ganz oben,
 - vorhandene Zusatzquellen aus `obs.extraSources` (z. B. eine Szene „Kommentar“ mit den Kameras von Huebi, Wadsm und Lino).
 
@@ -162,7 +163,30 @@ Die Auswahl gilt für die Vorschau und geht mit **Take** auf Sendung, zusammen m
 Die Overlay-Seite ist eine transparente 1920×1080-Browserquelle:
 
 - `http://localhost:4400/overlay.html?view=program` – Programm-Overlay (wird von „OBS einrichten“ automatisch angelegt)
+- `http://localhost:4400/overlay.html?view=background` – Hintergrund unter den Feeds (wird ebenfalls automatisch angelegt)
 - `http://localhost:4400/overlay.html?view=leaderboard` – nur die Tabelle, z. B. für eine eigene Szene
+
+### Sendegrafik und Logos
+
+Alle Sendegrafiken folgen dem Event-Design: Schwarz mit warmem Schein unten links und violettem unten rechts, Montserrat (lokal eingebunden, OBS braucht dafür kein Internet), Verlauf Orange → Pink → Violett, glühende Sterne. Die Plätze 1 bis 3 tragen in den Tabellen einen goldenen, orangen und pinken Stern.
+
+- **Hintergrund:** In Layouts mit freier Fläche („Alle“, „Duell“, „Haupt + 3“) steht das Event-Logo groß in der größten Lücke, das Veranstalter-Logo klein unten rechts. Tabellen-Band, Ticker, Bauchbinde und Kommentar-Bild haben Vorrang, das Logo weicht aus. In „Einzel“ und „4er“ füllen die Kacheln das Bild, dort gibt es kein Logo. Die Monitore der Regie zeigen denselben Hintergrund.
+- **Kacheln:** Bei mehreren Bildern ein feiner Verlaufsrahmen um jede Kachel, Namensschilder mit Verlaufskante.
+- **Pause:** großes Logo, „PAUSE – es geht gleich weiter!“ und die Tabelle.
+- **Tabelle im Vollbild:** Logo, Überschrift im Stil des Event-Logos, alle Stats.
+
+Die Logos stehen pro Produktion in `productions/<id>.json`; Pfade beziehen sich auf den ueBroadcast-Server (Dateien unter `web/public/`) oder sind volle Adressen:
+
+```json
+"branding": {
+  "logo": "/branding/70star/logo.webp",
+  "partnerLogo": "/branding/70star/uemedia.svg",
+  "pauseTitle": "Pause",
+  "pauseText": "es geht gleich weiter!"
+}
+```
+
+Ohne `branding` bleibt das Design gleich, nur ohne Logos. Nach einem Update einmal **OBS einrichten**, damit die Hintergrund-Quelle angelegt wird.
 
 Läuft OBS auf einem anderen Rechner als ueBroadcast, `UEB_PUBLIC_URL` in der `.env` auf die erreichbare Adresse setzen.
 

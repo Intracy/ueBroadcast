@@ -5,8 +5,14 @@ import { useNow, useStore } from '../api';
 import { formatUi } from '../formats';
 import { HOST_FEED_ID, TICKER_RESERVE, boardBand, hostOf, hostRect } from '../../../shared/host';
 import { BoardFull, BoardLower, BoardStrip } from './Boards';
+import { Backdrop } from './Backdrop';
+import { backdropSpots, coveredAreas } from './backdrop';
 
-/** Overlay als OBS-Browserquelle: 1920×1080, transparenter Hintergrund, skaliert auf die Quellgröße. */
+/**
+ * Overlay als OBS-Browserquelle: 1920×1080, skaliert auf die Quellgröße.
+ * `view=program` liegt über den Feeds (transparent), `view=background` darunter (Event-Hintergrund mit Logo),
+ * `view=leaderboard` zeigt nur die Tabelle.
+ */
 export function Overlay() {
   const { state, offset } = useStore();
   const now = useNow(200);
@@ -25,6 +31,7 @@ export function Overlay() {
     <div className="ov-stage" style={{ transform: `scale(${scale})` }}>
       {prod && view === 'program' && <ProgramOverlay prod={prod} now={now} offset={offset} />}
       {prod && view === 'leaderboard' && <BoardOnly prod={prod} now={now} offset={offset} />}
+      {prod && view === 'background' && <BackgroundLayer prod={prod} now={now} offset={offset} />}
     </div>
   );
 }
@@ -36,6 +43,25 @@ function BoardOnly({ prod, now, offset }: { prod: ProductionState; now: number; 
       <Board production={prod} now={now} offset={offset} />
     </div>
   ) : null;
+}
+
+/** Unterste Ebene der Programm-Szenen: Hintergrund und Logo dort, wo die Kacheln Platz lassen. */
+function BackgroundLayer({ prod, now, offset }: { prod: ProductionState; now: number; offset: number }) {
+  const layout = prod.layouts.find((l) => l.id === prod.program.layoutId);
+  const ui = formatUi(prod.format);
+  const board = ui.boardData?.(prod, now, offset) ?? null;
+  const g = prod.graphics;
+  const tickerOn = g.ticker && !(g.boardFull && !!board) && tickerCandidates(prod).length > 0;
+  const covered = coveredAreas({
+    layout,
+    comp: prod.program,
+    commentary: prod.commentary,
+    graphics: g,
+    hasBoard: !!board,
+    hasSideBoard: !!ui.OverlayBoard,
+    tickerOn,
+  });
+  return <Backdrop branding={prod.branding} spots={backdropSpots(prod.branding, covered, layout, prod.program)} />;
 }
 
 function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: number; offset: number }) {
@@ -67,15 +93,47 @@ function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: num
     <>
       {pause && (
         <div className="ov-slate">
-          <div className="ov-slate-title">{prod.name}</div>
-          <div className="ov-slate-sub">Gleich geht’s weiter</div>
-          {Board && (
-            <div className="ov-board-wrap">
-              <Board production={prod} now={now} offset={offset} />
+          <Backdrop branding={prod.branding}>
+            <div className={`ov-slate-inner ${Board ? 'with-board' : ''}`}>
+              <div className="ov-slate-main">
+                {prod.branding.logo ? (
+                  <img className="ov-slate-logo" src={prod.branding.logo} alt={prod.name} />
+                ) : (
+                  <div className="ov-slate-title">{prod.name}</div>
+                )}
+                <div className="ov-slate-pause">
+                  <strong>{prod.branding.pauseTitle ?? 'Pause'}</strong>
+                  <span>– {prod.branding.pauseText ?? 'es geht gleich weiter!'}</span>
+                </div>
+              </div>
+              {Board && (
+                <div className="ov-board-wrap">
+                  <Board production={prod} now={now} offset={offset} />
+                </div>
+              )}
             </div>
-          )}
+            {prod.branding.partnerLogo && <img className="ov-slate-partner" src={prod.branding.partnerLogo} alt="" />}
+          </Backdrop>
         </div>
       )}
+
+      {!pause &&
+        !fullHost &&
+        layout!.slots.length > 1 &&
+        layout!.slots.map((slot) =>
+          prod.program.slots[slot.id] ? (
+            <div
+              key={`frame-${slot.id}`}
+              className="ov-tile-frame"
+              style={{
+                left: `${slot.x * 100}%`,
+                top: `${slot.y * 100}%`,
+                width: `${slot.w * 100}%`,
+                height: `${slot.h * 100}%`,
+              }}
+            />
+          ) : null,
+        )}
 
       {!pause &&
         !fullHost &&
@@ -150,9 +208,11 @@ function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: num
           <span className="ov-host-tag">{prod.commentary.label}</span>
         </div>
       )}
-      {showBand && board && <BoardStrip data={board} rect={band!} onAir={onAir} />}
+      {showBand && board && <BoardStrip data={board} rect={band!} onAir={onAir} branding={prod.branding} />}
 
-      {hostBoard && board && <BoardLower data={board} onAir={onAir} tickerOn={tickerItems.length > 0} />}
+      {hostBoard && board && (
+        <BoardLower data={board} onAir={onAir} tickerOn={tickerItems.length > 0} branding={prod.branding} />
+      )}
 
       {fullHost && prod.commentary && !g.lowerThird.visible && (
         <div className={`ov-host-full ${hostBoard ? 'raised' : ''}`}>
@@ -161,7 +221,7 @@ function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: num
         </div>
       )}
 
-      {boardFull && board && <BoardFull data={board} eventName={prod.name} onAir={onAir} />}
+      {boardFull && board && <BoardFull data={board} eventName={prod.name} onAir={onAir} branding={prod.branding} />}
 
       <div className={`ov-lower ${g.lowerThird.visible ? 'show' : ''} ${hostBoard && !boardFull ? 'raised' : ''}`}>
         <div className="ov-lower-title">{g.lowerThird.title}</div>

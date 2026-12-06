@@ -1718,6 +1718,11 @@ legend + * {
   pointer-events: none;
 }
 
+/* Event-Hintergrund mit Logo liegt unter den Slots */
+.monitor-stage.backdrop {
+  z-index: 0;
+}
+
 .monitor-stage-inner {
   position: absolute;
   top: 0;

@@ -144,6 +144,18 @@ export interface FormatInfo {
   description: string;
 }
 
+/** Erscheinungsbild der Sendegrafik einer Produktion (Logos, Pausentext). Pfade relativ zum Server oder als URL. */
+export interface Branding {
+  /** Event-Logo: im Hintergrund der Kachel-Layouts, auf Pause und Vollbild-Tabelle */
+  logo?: string;
+  /** Logo des Veranstalters, klein unten rechts */
+  partnerLogo?: string;
+  /** Großes Wort auf dem Pausenbild, z. B. „Pause“ */
+  pauseTitle?: string;
+  /** Zusatz auf dem Pausenbild, z. B. „es geht gleich weiter!“ */
+  pauseText?: string;
+}
+
 export interface ProductionState {
   id: string;
   name: string;
@@ -165,6 +177,7 @@ export interface ProductionState {
   insights: FeedInsight[];
   formatState: unknown;
   commentary: CommentaryInfo | null;
+  branding: Branding;
 }
 
 export interface AppState {

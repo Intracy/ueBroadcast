@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type {
+  Branding,
   CommentaryInfo,
   Composition,
   FeedInsight,
@@ -13,6 +14,8 @@ import { DeltaText, TimerText } from './bits';
 import { LiveFeed, canShowLive } from './LiveFrame';
 import type { BoardData } from '../formats/board';
 import { BoardFull, BoardLower, BoardStrip } from '../overlay/Boards';
+import { Backdrop } from '../overlay/Backdrop';
+import { backdropSpots, coveredAreas } from '../overlay/backdrop';
 
 interface Props {
   kind: 'preview' | 'program';
@@ -37,6 +40,10 @@ interface Props {
   board?: BoardData | null;
   /** Name der Produktion (Kopf der Vollbild-Tabelle) */
   eventName?: string;
+  /** Logos der Sendegrafik */
+  branding?: Branding;
+  /** Format hat eine Seiten-Tabelle (für die Logo-Platzierung) */
+  hasSideBoard?: boolean;
 }
 
 /** Vorschau/Programm-Monitor: zeigt das Layout mit den belegten Slots, auf Wunsch mit Live-Bild. */
@@ -59,6 +66,8 @@ export function Monitor({
   graphics,
   board,
   eventName = '',
+  branding = {},
+  hasSideBoard = false,
 }: Props) {
   const title = kind === 'program' ? 'Programm' : 'Vorschau';
   const host = hostOf(comp);
@@ -75,6 +84,13 @@ export function Monitor({
   // Live-Bild-Schalter auch in der Simulation, sobald Runner Links hinterlegt haben
   const hasLinks = [...feeds.values()].some((f) => !!f.previewUrl);
   const onAir = new Set(Object.values(comp.slots).filter((f): f is string => !!f));
+  // Hintergrund wie in OBS: Logo in der freien Fläche des Layouts
+  const spots = backdropSpots(
+    branding,
+    coveredAreas({ layout, comp, commentary, graphics: graphics ?? null, hasBoard: !!board, hasSideBoard, tickerOn }),
+    layout,
+    comp,
+  );
   return (
     <div className={`monitor ${kind}`}>
       <div className="monitor-head">
@@ -97,6 +113,11 @@ export function Monitor({
         )}
       </div>
       <div className="canvas">
+        {host.mode !== 'full' && (
+          <OverlayStage className="backdrop">
+            <Backdrop branding={branding} spots={spots} stars={false} />
+          </OverlayStage>
+        )}
         {layout && layout.slots.length === 0 && host.mode !== 'full' && <div className="slate">Pause / Grafik</div>}
         {layout?.slots.map((slot, i) => {
           const feedId = comp.slots[slot.id];
@@ -174,9 +195,9 @@ export function Monitor({
         )}
         {board && (band || lowerBoard || fullBoard) && (
           <OverlayStage>
-            {band && <BoardStrip data={board} rect={band} onAir={onAir} />}
-            {lowerBoard && <BoardLower data={board} onAir={onAir} tickerOn={tickerOn} />}
-            {fullBoard && <BoardFull data={board} eventName={eventName} onAir={onAir} />}
+            {band && <BoardStrip data={board} rect={band} onAir={onAir} branding={branding} />}
+            {lowerBoard && <BoardLower data={board} onAir={onAir} tickerOn={tickerOn} branding={branding} />}
+            {fullBoard && <BoardFull data={board} eventName={eventName} onAir={onAir} branding={branding} />}
           </OverlayStage>
         )}
       </div>
@@ -185,7 +206,7 @@ export function Monitor({
 }
 
 /** Zeichnet Overlay-Grafiken in Originalgröße (1920×1080) und skaliert sie auf den Monitor. */
-function OverlayStage({ children }: { children: ReactNode }) {
+function OverlayStage({ children, className = '' }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0);
   useEffect(() => {
@@ -198,7 +219,7 @@ function OverlayStage({ children }: { children: ReactNode }) {
     return () => ro.disconnect();
   }, []);
   return (
-    <div className="monitor-stage" ref={ref} aria-hidden>
+    <div className={`monitor-stage ${className}`} ref={ref} aria-hidden>
       {scale > 0 && (
         <div className="monitor-stage-inner" style={{ transform: `scale(${scale})` }}>
           {children}

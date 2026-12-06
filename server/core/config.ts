@@ -1,6 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { LayoutDef } from '../../shared/types';
+import type { Branding, LayoutDef } from '../../shared/types';
 import type { Corner } from '../../shared/host';
 
 export const ROOT_DIR = resolve(import.meta.dirname, '..', '..');
@@ -110,6 +110,8 @@ export interface ProductionConfig {
   twitch?: { autoMarkers?: boolean };
   /** Konfiguration für das Format-Modul */
   formatConfig?: Record<string, unknown>;
+  /** Logos und Pausentext der Sendegrafik */
+  branding?: Branding;
 }
 
 export class ConfigError extends Error {}
@@ -135,6 +137,15 @@ export function validateProductionConfig(raw: unknown, source: string): Producti
     if (!Array.isArray(c.layouts)) throw new ConfigError(`${source}: "layouts" muss eine Liste sein`);
     for (const l of c.layouts as LayoutDef[]) {
       if (typeof l.id !== 'string' || !Array.isArray(l.slots)) throw new ConfigError(`${source}: Layout ohne id/slots`);
+    }
+  }
+  if (c.branding !== undefined) {
+    const b = c.branding as Record<string, unknown> | null;
+    if (!b || typeof b !== 'object' || Array.isArray(b))
+      throw new ConfigError(`${source}: "branding" muss ein Objekt sein`);
+    for (const key of ['logo', 'partnerLogo', 'pauseTitle', 'pauseText'] as const) {
+      if (b[key] !== undefined && typeof b[key] !== 'string')
+        throw new ConfigError(`${source}: "branding.${key}" muss ein Text sein`);
     }
   }
   return c as unknown as ProductionConfig;

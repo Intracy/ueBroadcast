@@ -7,6 +7,8 @@ import type { Rect } from '../../shared/host';
 export const SCENE_A = 'ueB Programm A';
 export const SCENE_B = 'ueB Programm B';
 export const OVERLAY_INPUT = 'ueB Overlay';
+/** Event-Hintergrund mit Logo, ganz unten in den Programm-Szenen */
+export const BACKGROUND_INPUT = 'ueB Hintergrund';
 export const feedInputName = (feedId: string) => `ueB Feed ${feedId}`;
 
 export interface ObsFeedSpec {
@@ -18,6 +20,8 @@ export interface ObsFeedSpec {
 export interface ObsSetupSpec {
   feeds: ObsFeedSpec[];
   overlayUrl: string;
+  /** Hintergrund-Seite (Event-Design, Logo in der freien Fläche); leer = keine Hintergrund-Ebene */
+  backgroundUrl?: string;
   extraSources: string[];
   /** Name der festen Kommentar-Szene in OBS (wird in die Programm-Szenen eingebettet) */
   commentaryScene?: string | null;
@@ -236,6 +240,9 @@ export class ObsController extends EventEmitter {
       const { inputs } = await this.call<{ inputs: Array<{ inputName: string }> }>('GetInputList');
       if (!inputs.some((i) => i.inputName === OVERLAY_INPUT)) return false;
       await this.call('PressInputPropertiesButton', { inputName: OVERLAY_INPUT, propertyName: 'refreshnocache' });
+      if (inputs.some((i) => i.inputName === BACKGROUND_INPUT)) {
+        await this.call('PressInputPropertiesButton', { inputName: BACKGROUND_INPUT, propertyName: 'refreshnocache' });
+      }
       this.emit('log', 'Overlay in OBS neu geladen');
       return true;
     } catch (err) {
@@ -390,6 +397,24 @@ export class ObsController extends EventEmitter {
     }
     await ensureInScenes(OVERLAY_INPUT, true);
 
+    const backgroundUrl = this.spec.backgroundUrl;
+    if (backgroundUrl) {
+      const settings = { url: backgroundUrl, width: this.canvas.width, height: this.canvas.height };
+      if (!inputNames.has(BACKGROUND_INPUT)) {
+        await this.call('CreateInput', {
+          sceneName: SCENE_A,
+          inputName: BACKGROUND_INPUT,
+          inputKind: 'browser_source',
+          inputSettings: settings,
+          sceneItemEnabled: true,
+        });
+        notes.push('Hintergrund-Browserquelle angelegt');
+      } else {
+        await this.call('SetInputSettings', { inputName: BACKGROUND_INPUT, inputSettings: settings });
+      }
+      await ensureInScenes(BACKGROUND_INPUT, true);
+    }
+
     // Reihenfolge: Feeds unten, darüber das Kommentar-Bild, ganz oben das Overlay
     for (const scene of [SCENE_A, SCENE_B]) {
       const list = async () =>
@@ -406,6 +431,38 @@ export class ObsController extends EventEmitter {
           sceneName: scene,
           sceneItemId: commentaryItem.sceneItemId,
           sceneItemIndex: top,
+        });
+        sceneItems = await list();
+      }
+      const background = sceneItems.find((i) => i.sourceName === BACKGROUND_INPUT);
+      if (background) {
+        // Hintergrund ganz unten, über die ganze Leinwand
+        await this.call('SetSceneItemIndex', {
+          sceneName: scene,
+          sceneItemId: background.sceneItemId,
+          sceneItemIndex: 0,
+        });
+        await this.call('SetSceneItemTransform', {
+          sceneName: scene,
+          sceneItemId: background.sceneItemId,
+          sceneItemTransform: {
+            positionX: 0,
+            positionY: 0,
+            alignment: 5,
+            rotation: 0,
+            scaleX: 1,
+            scaleY: 1,
+            cropLeft: 0,
+            cropRight: 0,
+            cropTop: 0,
+            cropBottom: 0,
+            boundsType: 'OBS_BOUNDS_NONE',
+          },
+        });
+        await this.call('SetSceneItemEnabled', {
+          sceneName: scene,
+          sceneItemId: background.sceneItemId,
+          sceneItemEnabled: true,
         });
         sceneItems = await list();
       }

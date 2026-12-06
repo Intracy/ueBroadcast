@@ -145,6 +145,7 @@ export class Production extends EventEmitter {
             : f.source,
       })),
       overlayUrl: `${this.deps.publicUrl}/overlay.html?view=program`,
+      backgroundUrl: `${this.deps.publicUrl}/overlay.html?view=background`,
       extraSources: this.config.obs?.extraSources ?? [],
       commentaryScene: this.commentary?.obsScene ?? null,
     });
@@ -261,6 +262,7 @@ export class Production extends EventEmitter {
       insights: this.insights(),
       formatState: this.format.getState(),
       commentary: this.commentary,
+      branding: this.config.branding ?? {},
     };
   }
 

@@ -15,5 +15,6 @@
     "types": ["node", "vite/client"],
     "noEmit": true
   },
-  "include": ["server", "shared", "web/src", "tools", "tests", "vite.config.ts", "vitest.config.ts"]
+  "include": ["server", "shared", "web/src", "tools", "tests", "vite.config.ts", "vitest.config.ts"],
+  "exclude": ["tools/m3-theme.mts", "tools/m3-icons.mts"]
 }

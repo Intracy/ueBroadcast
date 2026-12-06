@@ -6,6 +6,7 @@ import { DeltaText } from '../../components/bits';
 import type { FormatPanelProps } from '..';
 import type { ProductionState } from '../../../../shared/types';
 import type { BoardColumn, BoardData, BoardRow } from '../board';
+import { RankBadge } from '../../overlay/Backdrop';
 import { progressLabel } from '../../../../shared/sm64Categories';
 
 const SCORING_LABEL: Record<Sm64Scoring, string> = {
@@ -221,7 +222,9 @@ export function Sm64Board({ production }: FormatPanelProps) {
       <ol>
         {s.leaderboard.slice(0, 10).map((row) => (
           <li key={row.feedId}>
-            <span className="rank">{row.rank}</span>
+            <span className="rank">
+              <RankBadge rank={row.rank} size="sm" />
+            </span>
             <span className="name">{row.name}</span>
             <span className="value">{row.value}</span>
           </li>

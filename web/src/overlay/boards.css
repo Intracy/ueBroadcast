@@ -1,19 +1,159 @@
-/* Tabellen-Grafiken (Band, Lower Third, Vollbild) – Basis 1920×1080.
-   Wird vom Overlay und von den Regie-Monitoren (verkleinert) genutzt. */
+/* Event-Design der Sendegrafik (70 Star Invitational / ue media) – Basis 1920×1080.
+   Wird vom Overlay und von den Regie-Monitoren (verkleinert) genutzt.
+   Schwarz mit warmem Schein unten links und violettem unten rechts, Montserrat,
+   Verlauf Orange → Pink → Violett, glühende Sterne. */
+
+:root {
+  --ev-font: Montserrat, 'Segoe UI', system-ui, sans-serif;
+  --ev-ink: #050308;
+  --ev-panel: linear-gradient(100deg, rgba(16, 9, 26, 0.94), rgba(30, 12, 50, 0.9));
+  --ev-panel-flat: rgba(18, 10, 30, 0.9);
+  --ev-line: rgba(255, 255, 255, 0.12);
+  --ev-text: #ffffff;
+  --ev-muted: rgba(255, 255, 255, 0.7);
+  --ev-orange: #f2662f;
+  --ev-amber: #ffa83a;
+  --ev-gold: #ffd23c;
+  --ev-pink: #e64fd2;
+  --ev-pink-light: #f5a3f2;
+  --ev-violet: #b83ff2;
+  --ev-purple: #9a24d6;
+  --ev-deep: #401080;
+  --ev-good: #62e8a0;
+  --ev-bad: #ff7d8c;
+  --ev-grad: linear-gradient(90deg, #ffb53a 0%, #f2662f 28%, #e64fd2 64%, #9a24d6 100%);
+  --ev-grad-vert: linear-gradient(180deg, #ffb53a 0%, #f2662f 30%, #e64fd2 65%, #9a24d6 100%);
+  --ev-grad-diag: linear-gradient(135deg, #ffb53a 0%, #f2662f 28%, #e64fd2 64%, #9a24d6 100%);
+  --ev-grad-purple: linear-gradient(100deg, #6c1cc4 0%, #9a24d6 45%, #c54ae6 100%);
+  --ev-grad-text: linear-gradient(180deg, #f7c6ff 0%, #d26cf7 38%, #a22fe0 70%, #7a1ec8 100%);
+  /* feine Linie wie unter „Teilnehmer“: in der Mitte hell, zu den Rändern ausblendend */
+  --ev-rule: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.85) 30%,
+    rgba(255, 255, 255, 0.85) 70%,
+    transparent
+  );
+}
+
+/* ---------- Hintergrund ---------- */
+
+.ev-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font-family: var(--ev-font);
+  color: var(--ev-text);
+  background:
+    radial-gradient(
+      ellipse 52% 62% at -4% 108%,
+      rgba(242, 102, 47, 0.5),
+      rgba(242, 102, 47, 0.12) 45%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 58% 72% at 104% 108%,
+      rgba(154, 36, 214, 0.72),
+      rgba(120, 24, 190, 0.2) 48%,
+      transparent 74%
+    ),
+    radial-gradient(ellipse 46% 34% at 50% 112%, rgba(150, 40, 170, 0.32), transparent 72%),
+    radial-gradient(ellipse 60% 40% at 50% -14%, rgba(255, 200, 120, 0.07), transparent 70%), var(--ev-ink);
+}
+
+.ev-scan {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse 85% 80% at 50% 50%, transparent 60%, rgba(0, 0, 0, 0.45) 100%);
+  opacity: 0.55;
+}
+
+.ev-deco {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  opacity: 0.85;
+  animation: ev-twinkle 5s ease-in-out infinite;
+}
+
+.ev-logo,
+.ev-partner {
+  position: absolute;
+  object-fit: contain;
+}
+
+.ev-logo {
+  filter: drop-shadow(0 12px 30px rgba(0, 0, 0, 0.55));
+}
+
+.ev-partner {
+  opacity: 0.85;
+}
+
+/* ---------- Platzierung als Stern ---------- */
+
+.ev-rank {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  font-family: var(--ev-font);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.ev-rank.star {
+  background: center / contain no-repeat;
+  color: #fff;
+  padding-top: 0.12em;
+  text-shadow:
+    0 2px 3px rgba(60, 10, 40, 0.75),
+    0 0 8px rgba(0, 0, 0, 0.35);
+}
+
+.ev-rank.plain {
+  color: rgba(255, 255, 255, 0.62);
+  font-weight: 800;
+}
+
+.ev-rank.sm {
+  width: 46px;
+  height: 46px;
+  font-size: 19px;
+}
+
+.ev-rank.md {
+  width: 60px;
+  height: 60px;
+  font-size: 24px;
+}
+
+.ev-rank.lg {
+  width: 80px;
+  height: 80px;
+  font-size: 32px;
+}
+
+.ev-rank.plain.sm {
+  font-size: 22px;
+}
+
+.ev-rank.plain.md {
+  font-size: 27px;
+}
+
+/* ---------- Band und Lower Third ---------- */
 
 .ovb-strip,
 .ovb-lower,
 .ovb-full {
-  color: #fff;
-  font-family:
-    Inter,
-    'Segoe UI',
-    system-ui,
-    -apple-system,
-    Roboto,
-    sans-serif;
+  color: var(--ev-text);
+  font-family: var(--ev-font);
   line-height: normal;
   text-align: left;
+  -webkit-font-smoothing: antialiased;
 }
 
 .ovb-strip,
@@ -37,28 +177,61 @@
 }
 
 .ovb-label {
-  flex: 0 0 168px;
+  position: relative;
+  flex: 0 0 180px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 4px;
-  padding: 0 18px;
-  border-radius: 8px;
-  background: #ef3b3f;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  padding: 0 18px 4px;
+  border-radius: 12px;
+  background: var(--ev-grad-purple);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.ovb-label::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: var(--ev-grad);
+}
+
+.ovb-label.with-logo {
+  flex-basis: 240px;
+  align-items: center;
+  text-align: center;
+  background:
+    radial-gradient(ellipse 120% 90% at 50% 120%, rgba(154, 36, 214, 0.55), transparent 70%), rgba(10, 6, 16, 0.92);
+}
+
+.ovb-label-logo {
+  width: 100%;
+  max-height: 62%;
+  object-fit: contain;
+  margin-bottom: 2px;
 }
 
 .ovb-label strong {
   font-size: 26px;
-  font-weight: 800;
+  font-weight: 900;
+  font-style: italic;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.02em;
+}
+
+.ovb-label.with-logo strong {
+  font-size: 18px;
+  letter-spacing: 0.08em;
 }
 
 .ovb-label small {
-  font-size: 17px;
-  font-weight: 600;
-  opacity: 0.92;
+  font-size: 16px;
+  font-weight: 500;
+  opacity: 0.9;
 }
 
 .ovb-grid {
@@ -74,57 +247,55 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-rows: auto auto;
-  column-gap: 12px;
+  column-gap: 10px;
   row-gap: 2px;
   align-content: center;
-  padding: 8px 16px 8px 12px;
-  border-radius: 8px;
-  background: rgba(10, 12, 16, 0.86);
-  border-left: 5px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3);
+  padding: 6px 16px 6px 10px;
+  border-radius: 12px;
+  background: var(--ev-panel);
+  box-shadow:
+    0 8px 28px rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+  overflow: hidden;
 }
 
-.ovb-card.first {
-  border-left-color: #ffd68a;
-}
-
-.ovb-card.on-air {
-  border-left-color: #ef3b3f;
+.ovb-card.on-air::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  background: var(--ev-grad-vert);
 }
 
 .ovb-rank {
   grid-row: 1 / span 2;
   align-self: center;
-  min-width: 28px;
-  font-size: 28px;
-  font-weight: 800;
-  color: #8a95a3;
-  text-align: center;
-}
-
-.ovb-card.first .ovb-rank {
-  color: #ffd68a;
+  display: grid;
+  place-items: center;
 }
 
 .ovb-name {
   font-size: 23px;
-  font-weight: 700;
+  font-weight: 800;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .ovb-value {
-  font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
   font-size: 22px;
-  color: #ffd68a;
+  font-weight: 700;
+  color: var(--ev-gold);
   text-align: right;
 }
 
 .ovb-detail {
   grid-column: 2 / span 2;
   font-size: 17px;
-  color: #aeb7c2;
+  font-weight: 500;
+  color: var(--ev-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -148,59 +319,84 @@
   height: 10px;
   margin: 0 8px 2px 0;
   border-radius: 50%;
-  background: #4fe08f;
-  box-shadow: 0 0 10px rgba(79, 224, 143, 0.8);
+  background: var(--ev-good);
+  box-shadow: 0 0 10px rgba(98, 232, 160, 0.85);
   vertical-align: middle;
 }
 
-/* Vollbild-Grafik */
+/* ---------- Vollbild-Tabelle ---------- */
+
 .ovb-full {
+  position: absolute;
+  inset: 0;
+  font-variant-numeric: tabular-nums;
+  animation: ovb-fade 0.4s ease both;
+}
+
+.ovb-full-inner {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
-  padding: 64px 96px 56px;
-  box-sizing: border-box;
-  background:
-    radial-gradient(circle at 12% 0%, rgba(239, 59, 63, 0.32), transparent 45%),
-    radial-gradient(circle at 92% 100%, rgba(78, 163, 255, 0.22), transparent 50%), #0b0d10;
-  font-variant-numeric: tabular-nums;
-  animation: ovb-fade 0.4s ease both;
+  padding: 44px 96px 36px;
 }
 
 .ovb-full-head {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
-  padding-bottom: 22px;
-  margin-bottom: 14px;
-  border-bottom: 4px solid #ef3b3f;
+  align-items: center;
+  gap: 48px;
+}
+
+.ovb-full-logo {
+  height: 168px;
+  width: auto;
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.55));
 }
 
 .ovb-kicker {
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #c7ced6;
-}
-
-.ovb-full-head h1 {
-  margin: 4px 0 0;
-  font-size: 76px;
-  line-height: 1;
-  font-weight: 900;
-  text-transform: uppercase;
+  font-size: 30px;
+  font-weight: 800;
+  font-style: italic;
   letter-spacing: 0.02em;
 }
 
+.ovb-full-title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.ovb-full-head h1 {
+  margin: 0;
+  font-size: 84px;
+  line-height: 1.05;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  padding-right: 0.08em;
+  background: var(--ev-grad-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 0 #ffb985) drop-shadow(0 5px 0 #d2541f) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55));
+}
+
 .ovb-scoring {
-  padding: 10px 20px;
+  padding: 8px 20px;
   border-radius: 999px;
-  background: rgba(255, 214, 138, 0.14);
-  color: #ffd68a;
-  font-size: 24px;
+  background: rgba(255, 210, 60, 0.12);
+  box-shadow: 0 0 0 1px rgba(255, 210, 60, 0.35) inset;
+  color: var(--ev-gold);
+  font-size: 22px;
   font-weight: 700;
+}
+
+.ovb-rule {
+  height: 3px;
+  margin: 18px 0 10px;
+  background: var(--ev-rule);
 }
 
 .ovb-table {
@@ -212,18 +408,19 @@
 
 .ovb-table th {
   padding: 4px 16px;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #8a95a3;
+  color: rgba(255, 255, 255, 0.55);
   text-align: left;
   white-space: nowrap;
 }
 
 .ovb-table td {
-  padding: 13px 16px;
-  background: rgba(255, 255, 255, 0.045);
+  padding: 6px 16px;
+  height: 52px;
+  background: rgba(20, 10, 34, 0.72);
   white-space: nowrap;
 }
 
@@ -232,68 +429,78 @@
 }
 
 .ovb-table td:first-child {
-  border-radius: 8px 0 0 8px;
+  border-radius: 12px 0 0 12px;
 }
 
 .ovb-table td:last-child {
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 12px 12px 0;
 }
 
 .ovb-table .num {
   text-align: right;
-  font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
-}
-
-.ovb-table th.num {
-  font-family: inherit;
 }
 
 .ovb-table .rank {
-  width: 56px;
+  width: 72px;
+  padding: 0 4px;
   text-align: center;
-  font-weight: 800;
-  color: #8a95a3;
+}
+
+.ovb-table td.rank {
+  line-height: 0;
 }
 
 .ovb-table .name {
-  font-weight: 750;
-  max-width: 340px;
+  font-weight: 800;
+  max-width: 360px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .ovb-table td.value {
-  color: #ffd68a;
-  font-weight: 700;
-  background: rgba(255, 214, 138, 0.08);
+  color: var(--ev-gold);
+  font-weight: 800;
+  background: rgba(70, 36, 18, 0.62);
 }
 
-.ovb-table tbody tr:first-child td {
-  background: rgba(255, 214, 138, 0.12);
+.ovb-table tr.top td {
+  background: rgba(46, 16, 70, 0.8);
 }
 
-.ovb-table tbody tr:first-child .rank {
-  color: #ffd68a;
+.ovb-table tr.top td.value {
+  background: rgba(90, 44, 10, 0.65);
 }
 
-.ovb-table tr.on-air td:first-child {
-  box-shadow: inset 6px 0 0 #ef3b3f;
+.ovb-table tr.top1 td:first-child {
+  box-shadow: inset 5px 0 0 var(--ev-gold);
+}
+
+.ovb-table tr.top2 td:first-child {
+  box-shadow: inset 5px 0 0 var(--ev-orange);
+}
+
+.ovb-table tr.top3 td:first-child {
+  box-shadow: inset 5px 0 0 var(--ev-pink);
+}
+
+.ovb-table tr.on-air td.name {
+  box-shadow: inset 0 -3px 0 rgba(230, 79, 210, 0.8);
 }
 
 .ovb-table .good {
-  color: #4fe08f;
+  color: var(--ev-good);
 }
 
 .ovb-table .bad {
-  color: #ff8a8d;
+  color: var(--ev-bad);
 }
 
 .ovb-table .accent {
-  color: #ffd68a;
+  color: var(--ev-gold);
 }
 
 .ovb-table .muted {
-  color: #6f7a87;
+  color: rgba(255, 255, 255, 0.45);
 }
 
 .ovb-full.dense .ovb-table {
@@ -302,15 +509,32 @@
 }
 
 .ovb-full.dense .ovb-table td {
-  padding: 8px 14px;
+  height: 40px;
+  padding: 2px 14px;
+}
+
+.ovb-full.dense .ovb-full-logo {
+  height: 132px;
 }
 
 .ovb-full-foot {
   margin-top: auto;
-  padding-top: 18px;
-  font-size: 24px;
-  color: #c7ced6;
+  padding-top: 14px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--ev-muted);
 }
+
+.ovb-full-partner {
+  width: 170px;
+  opacity: 0.85;
+}
+
+/* ---------- Bewegung ---------- */
 
 @keyframes ovb-rise {
   from {
@@ -329,5 +553,27 @@
   from {
     opacity: 0;
     transform: translateX(-30px);
+  }
+}
+
+@keyframes ev-twinkle {
+  0%,
+  100% {
+    opacity: 0.85;
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  }
+  50% {
+    opacity: 0.45;
+    transform: translate(-50%, -50%) scale(0.86) rotate(8deg);
+  }
+}
+
+@keyframes ev-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
   }
 }

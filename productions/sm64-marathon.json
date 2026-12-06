@@ -5,6 +5,12 @@
   "format": "sm64-marathon",
   "description": "10 Remote-Runner, 5 Tage, täglich 12–22 Uhr, Super Mario 64 – 70 Stars. Host: Huebi mit Wadsm und Lino.",
   "defaultLayout": "featured",
+  "branding": {
+    "logo": "/branding/70star/logo.webp",
+    "partnerLogo": "/branding/70star/uemedia.svg",
+    "pauseTitle": "Pause",
+    "pauseText": "es geht gleich weiter!"
+  },
   "feeds": [
     {
       "id": "r01",

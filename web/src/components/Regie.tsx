@@ -142,6 +142,8 @@ export function Regie({ state, production, offset }: Props) {
             graphics={hasBoard ? production.graphics : null}
             board={board}
             eventName={production.name}
+            branding={production.branding}
+            hasSideBoard={hasBoard}
             live={liveMonitors.preview}
             onToggleLive={() => toggleLive('preview')}
           />
@@ -192,6 +194,8 @@ export function Regie({ state, production, offset }: Props) {
             graphics={hasBoard ? production.graphics : null}
             board={board}
             eventName={production.name}
+            branding={production.branding}
+            hasSideBoard={hasBoard}
             live={liveMonitors.program}
             onToggleLive={() => toggleLive('program')}
           />

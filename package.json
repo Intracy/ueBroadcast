@@ -24,6 +24,7 @@
     "ws": "^8.22.0"
   },
   "devDependencies": {
+    "@fontsource/montserrat": "^5.3.1",
     "@fontsource/roboto": "^5.3.0",
     "@fontsource/roboto-mono": "^5.3.0",
     "@types/node": "^26.6.4",
