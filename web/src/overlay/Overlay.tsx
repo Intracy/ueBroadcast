@@ -5,7 +5,7 @@ import { useNow, useStore } from '../api';
 import { formatUi } from '../formats';
 import { HOST_FEED_ID, TICKER_RESERVE, boardBand, hostOf, hostRect } from '../../../shared/host';
 import { BoardFull, BoardLower, BoardStrip } from './Boards';
-import { Backdrop } from './Backdrop';
+import { Backdrop } from './EventBackdrop';
 import { backdropSpots, coveredAreas } from './backdrop';
 
 /**

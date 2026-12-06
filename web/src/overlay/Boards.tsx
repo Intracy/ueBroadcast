@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import type { Rect } from '../../../shared/host';
 import type { Branding } from '../../../shared/types';
 import type { BoardData, BoardRow } from '../formats/board';
-import { Backdrop, RankBadge } from './Backdrop';
+import { Backdrop, RankBadge } from './EventBackdrop';
 import './boards.css';
 
 /** Kompakte Karte eines Runners für Band und Lower Third. */

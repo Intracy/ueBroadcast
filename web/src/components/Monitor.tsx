@@ -14,7 +14,7 @@ import { DeltaText, TimerText } from './bits';
 import { LiveFeed, canShowLive } from './LiveFrame';
 import type { BoardData } from '../formats/board';
 import { BoardFull, BoardLower, BoardStrip } from '../overlay/Boards';
-import { Backdrop } from '../overlay/Backdrop';
+import { Backdrop } from '../overlay/EventBackdrop';
 import { backdropSpots, coveredAreas } from '../overlay/backdrop';
 
 interface Props {

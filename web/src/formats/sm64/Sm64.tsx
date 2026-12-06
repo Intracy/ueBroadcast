@@ -6,7 +6,7 @@ import { DeltaText } from '../../components/bits';
 import type { FormatPanelProps } from '..';
 import type { ProductionState } from '../../../../shared/types';
 import type { BoardColumn, BoardData, BoardRow } from '../board';
-import { RankBadge } from '../../overlay/Backdrop';
+import { RankBadge } from '../../overlay/EventBackdrop';
 import { progressLabel } from '../../../../shared/sm64Categories';
 
 const SCORING_LABEL: Record<Sm64Scoring, string> = {
