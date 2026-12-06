@@ -291,6 +291,11 @@
   text-align: right;
 }
 
+.ovb-value.none,
+.ovb-table td.value.none {
+  color: rgba(255, 255, 255, 0.4);
+}
+
 .ovb-detail {
   grid-column: 2 / span 2;
   font-size: 17px;

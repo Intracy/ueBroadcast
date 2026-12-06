@@ -217,4 +217,14 @@ describe('Tabelle', () => {
     engine.applySnapshot('r1', { phase: 'Ended', splitIndex: 17, currentMs: 3_100_000, finalMs: 3_100_000 }, 'relay');
     expect(engine.leaderboard().map((r) => r.feedId)).toEqual(['r1', 'r2']);
   });
+
+  it('zeigt bei „Beste Zeit“ nur Zeiten – ohne fertigen Run einen Strich statt Sternen', () => {
+    const { engine } = setup();
+    engine.applySnapshot('r2', { phase: 'Running', splitIndex: 6, currentMs: 900_000 }, 'relay');
+    expect(engine.leaderboard().map((r) => r.value)).toEqual(['–', '–']);
+    engine.applySnapshot('r1', { phase: 'Ended', splitIndex: 17, currentMs: 3_100_000, finalMs: 3_100_000 }, 'relay');
+    const [first, second] = engine.leaderboard();
+    expect(first.value).toMatch(/^51:40/);
+    expect(second.value).toBe('–');
+  });
 });

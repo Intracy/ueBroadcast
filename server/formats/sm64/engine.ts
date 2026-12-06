@@ -317,13 +317,12 @@ export class Sm64Engine {
       rank: i + 1,
       feedId: r.feedId,
       name: r.name,
+      // Wertung „Beste Zeit“: nur die beste Event-Zeit, ohne fertigen Run ein Strich
       value:
         this.scoring === 'bestTime'
           ? r.bestEventMs !== null
             ? formatDuration(r.bestEventMs, true)
-            : this.goalStars >= 16
-              ? `${col(r)} ★`
-              : '–'
+            : '–'
           : this.scoring === 'finishedRuns'
             ? `${r.finishedRuns} Runs`
             : `${col(r)} ★`,

@@ -16,7 +16,7 @@ function BoardCard({ row, onAir }: { row: BoardRow; onAir: boolean }) {
         {row.active && <i className="ovb-dot" aria-hidden />}
         {row.name}
       </span>
-      <span className="ovb-value">{row.value}</span>
+      <span className={`ovb-value ${row.value === '–' ? 'none' : ''}`}>{row.value}</span>
       <span className="ovb-detail">{row.detail}</span>
     </div>
   );
@@ -161,7 +161,7 @@ export function BoardFull({
                     {row.active && <i className="ovb-dot" aria-hidden />}
                     {row.name}
                   </td>
-                  <td className="num value">{row.value}</td>
+                  <td className={`num value ${row.value === '–' ? 'none' : ''}`}>{row.value}</td>
                   {data.columns.map((c) => {
                     const cell = row.cells[c.key];
                     return (

@@ -226,7 +226,7 @@ export function Sm64Board({ production }: FormatPanelProps) {
               <RankBadge rank={row.rank} size="sm" />
             </span>
             <span className="name">{row.name}</span>
-            <span className="value">{row.value}</span>
+            <span className={`value ${row.value === '–' ? 'none' : ''}`}>{row.value}</span>
           </li>
         ))}
       </ol>
