@@ -138,6 +138,7 @@ export function productionSettingsView(c: ProductionConfig): ProductionSettings 
         previewUrl: f.previewUrl ?? '',
         ingestPath: f.ingestPath ?? '',
         micUrl: f.mic?.url ?? '',
+        offlineImage: f.offlineImage ?? '',
         meta,
       };
     }),
@@ -179,6 +180,8 @@ function cleanFeed(raw: FeedSettings, index: number): FeedConfig {
     checkUrl(micUrl, ['http', 'https'], `${label}: Mikrofon-Adresse`);
     feed.mic = { url: micUrl };
   }
+  const offline = trimStr(raw.offlineImage, 300);
+  if (offline) feed.offlineImage = offline;
   const meta: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(raw.meta ?? {})) {
     if (!ALLOWED_META.has(k)) continue;

@@ -91,6 +91,8 @@ export interface FeedConfig {
   previewUrl?: string;
   /** Getrenntes Mikrofon des Runners als Browser-Link (VDO.Ninja-View-Link, nur Ton) */
   mic?: { url: string };
+  /** Offline-Bild: fehlt = automatisch nach Name, 'none' = keins, sonst Bild-ID oder Adresse */
+  offlineImage?: string;
   /** Pfadname im Ingest-Server (MediaMTX), für den Verbindungsstatus */
   ingestPath?: string;
   /** Format-spezifische Zusatzdaten, z. B. { "pbMs": 3120000 } */

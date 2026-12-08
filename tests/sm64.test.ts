@@ -48,6 +48,7 @@ const feed = (id: string, extra: Partial<FeedState> = {}): FeedState => ({
   mic: null,
   game: { mode: 'auto', open: false },
   avatar: null,
+  offlineImage: null,
   relay: null,
   ...extra,
 });

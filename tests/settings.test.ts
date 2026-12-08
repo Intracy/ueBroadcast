@@ -50,6 +50,7 @@ describe('Einstellungen: Produktion', () => {
       sourceKind: 'browser',
       sourceUrl: 'https://vdo.ninja/?view=neu',
       micUrl: 'https://vdo.ninja/?view=neu_mic&novideo',
+      offlineImage: '',
       previewUrl: '',
       ingestPath: '',
       meta: { twitch: 'neu_tv', pbMs: 3_100_000, unbekannt: 'weg' },

@@ -34,6 +34,8 @@ export interface FeedSettings {
   ingestPath: string;
   /** Getrenntes Mikrofon (Browser-Link, nur Ton); leer = keins */
   micUrl: string;
+  /** Offline-Bild: '' = automatisch nach Name, 'none' = keins, sonst Bild-ID */
+  offlineImage: string;
   /** Zusatzangaben: twitch, discord, platform, notes, pbMs … */
   meta: Record<string, unknown>;
 }

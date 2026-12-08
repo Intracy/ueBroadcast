@@ -3257,3 +3257,43 @@ tr.phase-finished td:first-child {
   white-space: nowrap;
   overflow: hidden;
 }
+
+/* Offline-Bild wählen */
+.offline-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.offline-option {
+  display: grid;
+  gap: 6px;
+  padding: 6px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: var(--md-sys-color-surface-container-high);
+  color: inherit;
+  font: var(--md-sys-typescale-label-medium);
+  text-align: center;
+  cursor: pointer;
+}
+
+.offline-option.on {
+  border-color: var(--primary);
+  background: var(--md-sys-color-secondary-container);
+}
+
+.offline-option img,
+.offline-empty {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.offline-empty {
+  display: grid;
+  place-items: center;
+  background: var(--md-sys-color-surface-container-highest);
+  color: var(--on-surface-variant);
+}

@@ -44,3 +44,14 @@ describe('Statusseite', () => {
     expect(ago(200_000)).toBe('3 min');
   });
 });
+
+describe('Offline-Bilder', () => {
+  it('wählt automatisch nach Name oder Twitch-Kanal, sonst nach Einstellung', async () => {
+    const { offlineImageFor } = await import('../shared/offlineImages');
+    expect(offlineImageFor('', ['Dävid', 'derumlautmann'])).toBe('/offline/daevid.webp');
+    expect(offlineImageFor(undefined, ['Gutelaunetyp'])).toBe('/offline/gtl.webp');
+    expect(offlineImageFor('', ['Unbekannt'])).toBeNull();
+    expect(offlineImageFor('huebi', ['Dävid'])).toBe('/offline/huebi.webp');
+    expect(offlineImageFor('none', ['Dävid'])).toBeNull();
+  });
+});

@@ -13,6 +13,7 @@ import { newStreamId, runnerPackage, streamIdOf, vdoLinks } from '../../../share
 import { formatDuration, parseDuration } from '../../../shared/format';
 import { apiRequest, pushToast, send, useStore } from '../api';
 import { Avatar } from './Avatar';
+import { OFFLINE_IMAGES, OFFLINE_NONE, offlineImageFor } from '../../../shared/offlineImages';
 import { Dialog } from './Dialog';
 import { Toggle } from './bits';
 import { Icon, type IconName } from '../theme/Icon';
@@ -253,6 +254,7 @@ function FeedsTab({ draft, savedIds, update, state, isSm64, word, relay, relayCo
       previewUrl: fromIngest?.previewUrl ?? '',
       ingestPath: fromIngest ? ingestPath : '',
       micUrl: vdo?.micView ?? '',
+      offlineImage: '',
       meta: {},
     };
     setFeeds([...draft.feeds, feed]);
@@ -659,6 +661,8 @@ function FeedForm({
         )}
       </fieldset>
 
+      <OfflinePicker feed={feed} onChange={(offlineImage) => onChange({ offlineImage })} />
+
       {(isSm64 || publishUrl || links) && (
         <fieldset>
           <legend>Für den {singular} zum Weitergeben</legend>
@@ -724,6 +728,46 @@ function FeedForm({
         )}
       </div>
     </section>
+  );
+}
+
+/** Offline-Bild wählen: erscheint in der Kachel, solange vom Runner kein Bild kommt. */
+function OfflinePicker({ feed, onChange }: { feed: FeedSettings; onChange: (v: string) => void }) {
+  const auto = offlineImageFor('', [feed.label, typeof feed.meta.twitch === 'string' ? feed.meta.twitch : undefined]);
+  const autoName = OFFLINE_IMAGES.find((i) => i.url === auto)?.name;
+  const choice = feed.offlineImage;
+  const options: Array<{ value: string; label: string; thumb: string | null }> = [
+    {
+      value: '',
+      label: autoName ? `Automatisch: ${autoName}` : 'Automatisch (kein passendes)',
+      thumb: auto?.replace('.webp', '-thumb.webp') ?? null,
+    },
+    ...OFFLINE_IMAGES.map((i) => ({ value: i.id, label: i.name, thumb: i.thumb })),
+    { value: OFFLINE_NONE, label: 'Kein Bild', thumb: null },
+  ];
+  return (
+    <fieldset>
+      <legend>Offline-Bild</legend>
+      <p className="muted small">
+        Liegt in der Szene unter dem Bild des Runners. Ist er nicht verbunden, bricht die Verbindung ab oder ist er
+        offline, ist stattdessen dieses Bild zu sehen.
+      </p>
+      <div className="offline-picker" role="radiogroup" aria-label="Offline-Bild">
+        {options.map((o) => (
+          <button
+            key={o.value || 'auto'}
+            type="button"
+            role="radio"
+            aria-checked={choice === o.value}
+            className={`offline-option ${choice === o.value ? 'on' : ''}`}
+            onClick={() => onChange(o.value)}
+          >
+            {o.thumb ? <img src={o.thumb} alt="" /> : <span className="offline-empty">—</span>}
+            <span>{o.label}</span>
+          </button>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

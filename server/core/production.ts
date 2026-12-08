@@ -19,6 +19,7 @@ import type {
 import type { FeedConfig, ProductionConfig } from './config';
 import { DATA_DIR } from './config';
 import { needsPlayer } from '../../shared/streamUrl';
+import { offlineImageFor } from '../../shared/offlineImages';
 import { DEFAULT_GAME_DB, DEFAULT_MIC_DB, MIC_MODES, audibleFeeds, type MicMode } from '../../shared/mics';
 import { defaultLayouts, assignFeed, emptyComposition, feedsInComposition, switchLayout } from './layouts';
 import { decideAutopilot } from './autopilot';
@@ -123,6 +124,7 @@ export class Production extends EventEmitter {
       mic: f.mic?.url ? { mode: 'auto' as MicMode, open: false } : null,
       game: { mode: 'auto' as MicMode, open: false },
       avatar: deps.avatarUrl?.(f) ?? null,
+      offlineImage: offlineImageFor(f.offlineImage, [f.label, f.meta?.twitch as string | undefined]),
       relay: null,
     }));
     const defaultLayout = this.layoutById(config.defaultLayout ?? 'featured') ?? this.layouts[0];
@@ -177,7 +179,9 @@ export class Production extends EventEmitter {
         source:
           f.source?.kind === 'browser' && needsPlayer(f.source.url)
             ? { kind: 'browser' as const, url: `${this.deps.publicUrl}/embed?url=${encodeURIComponent(f.source.url)}` }
-            : f.source,
+            : f.source?.kind === 'browser'
+              ? { kind: 'browser' as const, url: cleanVdoOutput(f.source.url) }
+              : f.source,
         micUrl: f.mic?.url || undefined,
       })),
       overlayUrl: `${this.deps.publicUrl}/overlay.html?view=program`,
@@ -904,5 +908,19 @@ export class Production extends EventEmitter {
     } catch (err) {
       console.error(`Gespeicherter Zustand für ${this.config.id} unlesbar:`, err);
     }
+  }
+}
+
+/**
+ * VDO.Ninja ohne Hinweise und Ladeanzeige: Ohne Signal bleibt die Quelle in OBS durchsichtig,
+ * dann ist das Offline-Bild darunter zu sehen.
+ */
+export function cleanVdoOutput(url: string): string {
+  try {
+    const u = new URL(url);
+    if (!/(^|\.)(vdo|obs)\.ninja$/i.test(u.hostname) || u.searchParams.has('cleanoutput')) return url;
+    return `${url}${u.search ? '&' : '?'}cleanoutput`;
+  } catch {
+    return url;
   }
 }

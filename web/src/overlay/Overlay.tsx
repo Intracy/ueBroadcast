@@ -63,7 +63,32 @@ function BackgroundLayer({ prod, now, offset }: { prod: ProductionState; now: nu
     hasSideBoard: !!ui.OverlayBoard,
     tickerOn,
   });
-  return <Backdrop branding={prod.branding} spots={backdropSpots(prod.branding, covered, layout, prod.program)} />;
+  // Offline-Bilder liegen unter den Feeds: Kommt kein Bild vom Runner (Quelle durchsichtig), sind sie zu sehen
+  const feeds = new Map(prod.feeds.map((f) => [f.id, f]));
+  const offline =
+    layout && hostOf(prod.program).mode !== 'full'
+      ? layout.slots
+          .map((slot) => ({ slot, feed: feeds.get(prod.program.slots[slot.id] ?? '') }))
+          .filter((x) => !!x.feed?.offlineImage)
+      : [];
+  return (
+    <Backdrop branding={prod.branding} spots={backdropSpots(prod.branding, covered, layout, prod.program)}>
+      {offline.map(({ slot, feed }) => (
+        <img
+          key={slot.id}
+          className="ov-offline"
+          src={feed!.offlineImage!}
+          alt=""
+          style={{
+            left: `${slot.x * 100}%`,
+            top: `${slot.y * 100}%`,
+            width: `${slot.w * 100}%`,
+            height: `${slot.h * 100}%`,
+          }}
+        />
+      ))}
+    </Backdrop>
+  );
 }
 
 function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: number; offset: number }) {

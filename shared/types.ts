@@ -23,6 +23,8 @@ export interface FeedState {
   game: { mode: MicMode; open: boolean };
   /** Profilbild (Twitch) als Adresse auf diesem Server; null = keins */
   avatar: string | null;
+  /** Bild, das unter dem Feed liegt und erscheint, solange kein Signal kommt */
+  offlineImage: string | null;
   /** Letzte Meldung des Split-Relays (Server-Zeit) und ob LiveSplit dabei erreichbar war; null = noch nie */
   relay: { at: number; livesplit: boolean } | null;
 }

@@ -539,3 +539,9 @@ body {
 .ov-stinger.show {
   visibility: visible;
 }
+
+/* Offline-Bild eines Runners im Hintergrund, genau unter seiner Kachel */
+.ov-offline {
+  position: absolute;
+  object-fit: cover;
+}

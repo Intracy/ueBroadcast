@@ -54,7 +54,8 @@ describe('Player-Adressen für OBS', () => {
     expect(feeds[0].source?.url).toBe(
       `http://localhost:4400/embed?url=${encodeURIComponent('https://www.youtube.com/watch?v=tBhamFUoyJk')}`,
     );
-    expect(feeds[1].source?.url).toBe('https://vdo.ninja/?view=abc');
+    // VDO.Ninja ohne Ladeanzeige, damit ohne Signal das Offline-Bild durchscheint
+    expect(feeds[1].source?.url).toBe('https://vdo.ninja/?view=abc&cleanoutput');
     expect(feeds[2].source?.url).toBe('srt://ingest:8890?streamid=read:r3');
     // Die Regie zeigt weiterhin den Original-Link
     expect(p.getState().feeds[0].previewUrl).toBe('https://www.youtube.com/watch?v=tBhamFUoyJk');
