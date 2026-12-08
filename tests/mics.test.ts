@@ -20,27 +20,27 @@ const comp = (id: string, feeds: string[]) => ({
 });
 const all = ['r1', 'r2', 'r3', 'r4', 'r5', 'r6'];
 
-describe('Runner-Mikros (Automatik)', () => {
-  it('öffnet die Mikros der groß gezeigten Runner: Einzel, Haupt, Duell', () => {
+describe('Runner-Ton (Automatik)', () => {
+  it('macht in Einzel und Duell die gezeigten Runner hörbar', () => {
     expect([...openMics(layout('single'), comp('single', ['r3']), all, new Map())]).toEqual(['r3']);
-    expect([...openMics(layout('featured'), comp('featured', ['r1', 'r2', 'r3', 'r4']), all, new Map())]).toEqual([
-      'r1',
-    ]);
     expect(openMics(layout('duo'), comp('duo', ['r1', 'r2']), all, new Map())).toEqual(new Set(['r1', 'r2']));
   });
 
-  it('lässt bei vielen gleich großen Kacheln und im Kommentar-Vollbild alle zu', () => {
+  it('lässt in Szenen mit mehr Kacheln und im Kommentar-Vollbild alle stumm', () => {
+    expect(openMics(layout('featured'), comp('featured', ['r1', 'r2', 'r3', 'r4']), all, new Map()).size).toBe(0);
     expect(openMics(layout('quad'), comp('quad', ['r1', 'r2', 'r3', 'r4']), all, new Map()).size).toBe(0);
     const full = { ...comp('single', ['r1']), host: { mode: 'full' as const, corner: 'br' as const } };
     expect(openMics(layout('single'), full, all, new Map()).size).toBe(0);
   });
 
-  it('feste Einstellungen gehen vor', () => {
+  it('„An“ gilt, solange der Runner im Bild ist, „Aus“ immer', () => {
     const modes = new Map([
       ['r1', 'off' as const],
+      ['r3', 'on' as const],
       ['r5', 'on' as const],
     ]);
-    expect(openMics(layout('duo'), comp('duo', ['r1', 'r2']), all, modes)).toEqual(new Set(['r2', 'r5']));
+    expect(openMics(layout('duo'), comp('duo', ['r1', 'r2']), all, modes)).toEqual(new Set(['r2']));
+    expect(openMics(layout('quad'), comp('quad', ['r1', 'r2', 'r3', 'r4']), all, modes)).toEqual(new Set(['r3']));
   });
 });
 
@@ -139,9 +139,20 @@ describe('Mikros in der Produktion', () => {
     await p.handleAction('mic', { feedId: 'r1', mode: 'off' });
     await p.handleAction('mic', { feedId: 'r2', mode: 'on' });
     expect(mic('r1')).toEqual({ mode: 'off', open: false });
-    expect(mic('r2')).toEqual({ mode: 'on', open: true });
+    // „An“ wirkt erst, wenn r2 im Bild ist
+    expect(mic('r2')).toEqual({ mode: 'on', open: false });
     await p.handleAction('mics.auto', {});
     expect(mic('r1')).toEqual({ mode: 'auto', open: true });
+    // Spielton: im 4er erst stumm, per Knopf hörbar
+    const game = (id: string) => p.getState().feeds.find((f) => f.id === id)!.game;
+    expect(game('r1')).toEqual({ mode: 'auto', open: true });
+    await p.handleAction('preview.layout', { layoutId: 'quad' });
+    await p.handleAction('take', {});
+    expect(game('r1')).toEqual({ mode: 'auto', open: false });
+    await p.handleAction('game', { feedId: 'r1', mode: 'on' });
+    expect(game('r1')).toEqual({ mode: 'on', open: true });
+    await p.handleAction('audio.auto', {});
+    expect(game('r1')).toEqual({ mode: 'auto', open: false });
     await expect(p.handleAction('mic', { feedId: 'r3', mode: 'on' })).rejects.toThrow(/kein Mikro/);
   });
 });

@@ -685,6 +685,27 @@ export class ObsController extends EventEmitter {
   }
 
   /** Runner-Mikros: nur die angegebenen sind offen, alle anderen stumm. */
+  /** Pegel (dB) von Spielton (Feed-Quellen) und Runner-Mikros; der Kommentar bleibt, wie er ist. */
+  async setLevels(gameDb: number, micDb: number): Promise<void> {
+    if (!this.active || !this.spec) return;
+    const { inputs } = await this.call<{ inputs: Array<{ inputName: string }> }>('GetInputList');
+    const existing = new Set(inputs.map((i) => i.inputName));
+    const requests: Req[] = [];
+    for (const f of this.spec.feeds) {
+      if (f.source && existing.has(feedInputName(f.id)))
+        requests.push({
+          requestType: 'SetInputVolume',
+          requestData: { inputName: feedInputName(f.id), inputVolumeDb: gameDb },
+        });
+      if (f.micUrl && existing.has(micInputName(f.id)))
+        requests.push({
+          requestType: 'SetInputVolume',
+          requestData: { inputName: micInputName(f.id), inputVolumeDb: micDb },
+        });
+    }
+    await this.batch(requests);
+  }
+
   async setMics(openFeedIds: Set<string>): Promise<void> {
     if (!this.active || !this.spec) return;
     const { inputs } = await this.call<{ inputs: Array<{ inputName: string }> }>('GetInputList');

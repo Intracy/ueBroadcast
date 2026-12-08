@@ -60,6 +60,9 @@ export interface ProductionSettings {
   /** Größe des Overlays in % der Breite des Hauptbilds */
   commentarySize: number;
   commentaryCorner: 'br' | 'bl' | 'tr' | 'tl';
+  /** Pegel in OBS (dB): Spielton und Mikrofon der Runner */
+  gameDb: number;
+  micDb: number;
   feeds: FeedSettings[];
 }
 

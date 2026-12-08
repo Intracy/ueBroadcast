@@ -19,7 +19,7 @@ import type {
 import type { FeedConfig, ProductionConfig } from './config';
 import { DATA_DIR } from './config';
 import { needsPlayer } from '../../shared/streamUrl';
-import { MIC_MODES, openMics, type MicMode } from '../../shared/mics';
+import { DEFAULT_GAME_DB, DEFAULT_MIC_DB, MIC_MODES, audibleFeeds, type MicMode } from '../../shared/mics';
 import { defaultLayouts, assignFeed, emptyComposition, feedsInComposition, switchLayout } from './layouts';
 import { decideAutopilot } from './autopilot';
 import { MediaMtxMonitor, type FeedHealth } from './feedMonitor';
@@ -50,6 +50,7 @@ interface Persisted {
   log?: LogEntry[];
   lastProgramAt?: Record<string, number>;
   micModes?: Record<string, MicMode>;
+  gameModes?: Record<string, MicMode>;
   stingerTake?: boolean;
   format?: unknown;
 }
@@ -71,6 +72,7 @@ export class Production extends EventEmitter {
   private audioFollow = true;
   /** Mikro-Modus je Runner (fehlt = Automatik) */
   private micModes = new Map<string, MicMode>();
+  private gameModes = new Map<string, MicMode>();
   private autopilot = false;
   private autopilotLayoutId: string;
   private graphics: GraphicsState = {
@@ -119,6 +121,7 @@ export class Production extends EventEmitter {
       inPreview: false,
       lastProgramAt: null,
       mic: f.mic?.url ? { mode: 'auto' as MicMode, open: false } : null,
+      game: { mode: 'auto' as MicMode, open: false },
       avatar: deps.avatarUrl?.(f) ?? null,
       relay: null,
     }));
@@ -143,7 +146,7 @@ export class Production extends EventEmitter {
     });
     this.restore();
     this.refreshFeedFlags();
-    this.updateMicFlags();
+    this.updateAudioFlags();
   }
 
   /** Profilbilder neu zuordnen (nachdem der Server welche geladen hat). */
@@ -211,6 +214,7 @@ export class Production extends EventEmitter {
         this.obsError(err);
       }
     }
+    await this.applyLevels();
     const updated = await this.deps.obs.syncSourceUrls().catch(() => [] as string[]);
     for (const name of updated) this.addLog('obs', `Adresse von „${name}“ aktualisiert`);
     await this.deps.obs.applyProgram(layout, this.program, this.hostBox(this.program)).catch((e) => this.obsError(e));
@@ -513,38 +517,47 @@ export class Production extends EventEmitter {
   }
 
   private async applyAudio(): Promise<void> {
-    const layout = this.layoutById(this.program.layoutId);
+    const { game } = this.updateAudioFlags();
     await this.applyMics();
+    // „Ton folgt Bild“ aus: Spielton bleibt, wie er in OBS eingestellt ist
     if (!this.audioFollow) return;
-    // Kommentar im Vollbild: kein Spielton
-    // Kommentar im Vollbild oder im Hauptslot: kein Spielton
-    const first = layout?.slots[0] ? this.program.slots[layout.slots[0].id] : null;
-    const main =
-      hostOf(this.program).mode === 'full' || first === HOST_FEED_ID
-        ? undefined
-        : feedsInComposition(this.program, layout)[0];
-    await this.deps.obs.setAudible(new Set(main ? [main] : [])).catch((e) => this.obsError(e));
+    await this.deps.obs.setAudible(game).catch((e) => this.obsError(e));
   }
 
   /** Runner-Mikros öffnen/schließen: Automatik folgt dem Programmbild, feste Einstellungen gehen vor. */
   private async applyMics(): Promise<void> {
-    if (!this.feeds.some((f) => f.mic)) return;
-    const open = this.updateMicFlags();
+    const { mics } = this.updateAudioFlags();
     this.changed();
-    await this.deps.obs.setMics(open).catch((e) => this.obsError(e));
+    if (!this.feeds.some((f) => f.mic)) return;
+    await this.deps.obs.setMics(mics).catch((e) => this.obsError(e));
   }
 
-  /** Mikro-Zustand der Runner aus Programmbild und Modi berechnen (ohne OBS). */
-  private updateMicFlags(): Set<string> {
+  /** Spielton und Mikro je Runner aus Programmbild und Modi berechnen (ohne OBS). */
+  private updateAudioFlags(): { game: Set<string>; mics: Set<string> } {
+    const layout = this.layoutById(this.program.layoutId);
     const withMic = this.feeds.filter((f) => f.mic);
-    const open = openMics(
-      this.layoutById(this.program.layoutId),
+    const mics = audibleFeeds(
+      layout,
       this.program,
       withMic.map((f) => f.id),
       this.micModes,
     );
-    for (const f of withMic) f.mic = { mode: this.micModes.get(f.id) ?? 'auto', open: open.has(f.id) };
-    return open;
+    const game = audibleFeeds(
+      layout,
+      this.program,
+      this.feeds.map((f) => f.id),
+      this.gameModes,
+    );
+    for (const f of withMic) f.mic = { mode: this.micModes.get(f.id) ?? 'auto', open: mics.has(f.id) };
+    for (const f of this.feeds) f.game = { mode: this.gameModes.get(f.id) ?? 'auto', open: game.has(f.id) };
+    return { game, mics };
+  }
+
+  /** Pegel von Spielton und Runner-Mikros in OBS setzen. */
+  private async applyLevels(): Promise<void> {
+    await this.deps.obs
+      .setLevels(this.config.audio?.gameDb ?? DEFAULT_GAME_DB, this.config.audio?.micDb ?? DEFAULT_MIC_DB)
+      .catch((e) => this.obsError(e));
   }
 
   private autopilotTick(): void {
@@ -674,10 +687,27 @@ export class Production extends EventEmitter {
         if (p.mode === 'auto') this.micModes.delete(feed.id);
         else this.micModes.set(feed.id, p.mode as MicMode);
         await this.applyMics();
-        const label = { auto: 'Automatik', on: 'immer an', off: 'aus' }[p.mode as MicMode];
+        const label = { auto: 'Automatik', on: 'an, solange im Bild', off: 'aus' }[p.mode as MicMode];
         this.addLog('audio', `Mikro ${feed.label}: ${label}`);
         break;
       }
+      case 'game': {
+        const feed = this.feeds.find((f) => f.id === p.feedId);
+        if (!feed) throw new ActionError(`Unbekannter Feed "${String(p.feedId)}"`);
+        if (!MIC_MODES.includes(p.mode as MicMode)) throw new ActionError('Unbekannter Ton-Modus');
+        if (p.mode === 'auto') this.gameModes.delete(feed.id);
+        else this.gameModes.set(feed.id, p.mode as MicMode);
+        await this.applyAudio();
+        const label = { auto: 'Automatik', on: 'an, solange im Bild', off: 'aus' }[p.mode as MicMode];
+        this.addLog('audio', `Spielton ${feed.label}: ${label}`);
+        break;
+      }
+      case 'audio.auto':
+        this.micModes.clear();
+        this.gameModes.clear();
+        await this.applyAudio();
+        this.addLog('audio', 'Spielton und Mikros aller Runner auf Automatik');
+        break;
       case 'mics.auto':
         this.micModes.clear();
         await this.applyMics();
@@ -815,6 +845,7 @@ export class Production extends EventEmitter {
       graphics: this.graphics,
       log: this.log,
       micModes: Object.fromEntries(this.micModes),
+      gameModes: Object.fromEntries(this.gameModes),
       lastProgramAt: Object.fromEntries(
         this.feeds.filter((f) => f.lastProgramAt).map((f) => [f.id, f.lastProgramAt as number]),
       ),
@@ -853,6 +884,10 @@ export class Production extends EventEmitter {
       if (program) this.program = program;
       if (typeof data.audioFollow === 'boolean') this.audioFollow = data.audioFollow;
       if (typeof data.stingerTake === 'boolean') this.stingerTake = data.stingerTake;
+      for (const [id, mode] of Object.entries(data.gameModes ?? {})) {
+        if (MIC_MODES.includes(mode) && mode !== 'auto' && this.feeds.some((f) => f.id === id))
+          this.gameModes.set(id, mode);
+      }
       for (const [id, mode] of Object.entries(data.micModes ?? {})) {
         if (MIC_MODES.includes(mode) && mode !== 'auto' && this.feeds.some((f) => f.id === id && f.mic))
           this.micModes.set(id, mode);

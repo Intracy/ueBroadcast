@@ -12,6 +12,7 @@ import type { AppConfig, FeedConfig, ProductionConfig } from './config';
 import { DATA_DIR, writeJsonFile } from './config';
 import { SM64_CATEGORIES, categoryOf } from '../../shared/sm64Categories';
 import { ActionError } from '../formats/types';
+import { DEFAULT_GAME_DB, DEFAULT_MIC_DB } from '../../shared/mics';
 
 export const SETTINGS_FILE = join(DATA_DIR, 'settings.json');
 
@@ -121,6 +122,8 @@ export function productionSettingsView(c: ProductionConfig): ProductionSettings 
     commentaryLabel: c.commentary?.label ?? '',
     commentarySize: c.commentary?.size ?? 30,
     commentaryCorner: c.commentary?.corner ?? 'br',
+    gameDb: c.audio?.gameDb ?? DEFAULT_GAME_DB,
+    micDb: c.audio?.micDb ?? DEFAULT_MIC_DB,
     feeds: c.feeds.map((f) => {
       const meta = { ...(f.meta ?? {}) };
       // Früher getrennt geführter Anzeigename: im Formular ist der Name das Label
@@ -244,6 +247,11 @@ export function mergeProductionSettings(original: ProductionConfig, s: Productio
     minHoldSec: Number.isFinite(hold) ? Math.min(600, Math.max(5, Math.round(hold))) : 40,
   };
   next.twitch = { ...(original.twitch ?? {}), autoMarkers: !!s.twitchAutoMarkers };
+  const db = (v: unknown, fallback: number) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.min(0, Math.max(-60, Math.round(n))) : fallback;
+  };
+  next.audio = { gameDb: db(s.gameDb, DEFAULT_GAME_DB), micDb: db(s.micDb, DEFAULT_MIC_DB) };
   const commentaryScene = trimStr(s.commentaryScene, 100);
   if (commentaryScene) {
     const size = Number(s.commentarySize);

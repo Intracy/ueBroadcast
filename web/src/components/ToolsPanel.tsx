@@ -19,7 +19,10 @@ function MicList({ production }: { production: ProductionState }) {
   return (
     <div>
       <h4>Runner-Mikros</h4>
-      <p className="muted small">Auto: offen, solange der Runner groß im Bild ist (Einzel, Haupt, Duell).</p>
+      <p className="muted small">
+        Auto: in Einzel und Duell offen, in Szenen mit mehr Kacheln zu. An: offen, solange der Runner im Bild ist.
+        Spielton schaltest du an den Kacheln der Multiview.
+      </p>
       <ul className="mic-list">
         {withMic.map((f) => (
           <li key={f.id}>
@@ -43,8 +46,8 @@ function MicList({ production }: { production: ProductionState }) {
           </li>
         ))}
       </ul>
-      <button className="btn ghost small" onClick={() => send('mics.auto', {})}>
-        Alle auf Auto
+      <button className="btn ghost small" onClick={() => send('audio.auto', {})}>
+        Spielton und Mikros: alle auf Auto
       </button>
     </div>
   );

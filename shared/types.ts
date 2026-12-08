@@ -19,6 +19,8 @@ export interface FeedState {
   lastProgramAt: number | null;
   /** Getrennter Mikrofon-Link des Runners (VDO.Ninja); null = keiner hinterlegt */
   mic: { mode: MicMode; open: boolean } | null;
+  /** Spielton des Runners auf Sendung */
+  game: { mode: MicMode; open: boolean };
   /** Profilbild (Twitch) als Adresse auf diesem Server; null = keins */
   avatar: string | null;
   /** Letzte Meldung des Split-Relays (Server-Zeit) und ob LiveSplit dabei erreichbar war; null = noch nie */

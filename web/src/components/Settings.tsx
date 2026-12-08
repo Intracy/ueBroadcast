@@ -959,6 +959,37 @@ function ProductionTab({
           </button>
         </fieldset>
       )}
+      <fieldset>
+        <legend>Ton der Runner in OBS</legend>
+        <p className="muted small">
+          Spielton und Mikrofon der Runner liegen leiser als der Kommentar, damit die Kommentatoren darüber sprechen
+          können. Wird beim Start und bei „OBS einrichten“ in OBS gesetzt.
+        </p>
+        <label className="field" htmlFor="prod-game-db">
+          <span>Spielton: {draft.gameDb} dB</span>
+          <input
+            id="prod-game-db"
+            type="range"
+            min={-40}
+            max={0}
+            step={1}
+            value={draft.gameDb}
+            onChange={(e) => update({ gameDb: Number(e.target.value) })}
+          />
+        </label>
+        <label className="field" htmlFor="prod-mic-db">
+          <span>Runner-Mikrofon: {draft.micDb} dB</span>
+          <input
+            id="prod-mic-db"
+            type="range"
+            min={-40}
+            max={0}
+            step={1}
+            value={draft.micDb}
+            onChange={(e) => update({ micDb: Number(e.target.value) })}
+          />
+        </label>
+      </fieldset>
       {isSm64 && <ResetStatsFieldset />}
     </div>
   );

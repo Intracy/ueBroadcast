@@ -116,6 +116,8 @@ export interface ProductionConfig {
   simulation?: { enabled?: boolean; speed?: number };
   autopilot?: { layoutId?: string; minHoldSec?: number };
   twitch?: { autoMarkers?: boolean };
+  /** Pegel in OBS (dB): Spielton und Mikro der Runner, damit der Kommentar darüber liegt */
+  audio?: { gameDb?: number; micDb?: number };
   /** Konfiguration für das Format-Modul */
   formatConfig?: Record<string, unknown>;
   /** Logos und Pausentext der Sendegrafik */

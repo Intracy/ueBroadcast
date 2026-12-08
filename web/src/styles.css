@@ -3245,3 +3245,15 @@ tr.phase-finished td:first-child {
 .take.stinger-running {
   opacity: 0.75;
 }
+
+/* Ton-Schalter (Spielton + Mikro) unten in den Multiview-Kacheln */
+.tile-audio {
+  display: inline-flex;
+  gap: 4px;
+  flex: none;
+}
+
+.tile-bottom {
+  white-space: nowrap;
+  overflow: hidden;
+}

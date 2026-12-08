@@ -18,7 +18,7 @@ export function MicButton({ feed, compact = false }: { feed: FeedState; compact?
   return (
     <button
       className={`mic-btn ${open ? 'open' : 'closed'} mode-${mode} ${compact ? 'compact' : ''}`}
-      title={`Mikro ${feed.label}: ${open ? 'offen' : 'zu'} (${MIC_LABEL[mode]}) – klicken zum Umschalten`}
+      title={`Mikro ${feed.label}: ${open ? 'offen' : 'zu'} (${MIC_LABEL[mode]}) – klicken zum Umschalten. An = hörbar, solange im Bild.`}
       onClick={(e) => {
         e.stopPropagation();
         send('mic', { feedId: feed.id, mode: nextMicMode(mode) });
@@ -26,6 +26,25 @@ export function MicButton({ feed, compact = false }: { feed: FeedState; compact?
       onKeyDown={(e) => e.stopPropagation()}
     >
       <Icon name={open ? 'mic' : 'mic_off'} filled={open} size={compact ? 16 : 18} />
+      <span>{MIC_LABEL[mode]}</span>
+    </button>
+  );
+}
+
+/** Spielton-Schalter eines Runners: zeigt, ob der Spielton gerade auf Sendung ist; Klick: Auto → An → Aus. */
+export function GameButton({ feed, compact = false }: { feed: FeedState; compact?: boolean }) {
+  const { mode, open } = feed.game;
+  return (
+    <button
+      className={`mic-btn game-btn ${open ? 'open' : 'closed'} mode-${mode} ${compact ? 'compact' : ''}`}
+      title={`Spielton ${feed.label}: ${open ? 'zu hören' : 'stumm'} (${MIC_LABEL[mode]}) – klicken zum Umschalten. An = hörbar, solange im Bild.`}
+      onClick={(e) => {
+        e.stopPropagation();
+        send('game', { feedId: feed.id, mode: nextMicMode(mode) });
+      }}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
+      <Icon name="sports_esports" filled={open} size={compact ? 16 : 18} />
       <span>{MIC_LABEL[mode]}</span>
     </button>
   );
@@ -180,9 +199,12 @@ function FeedTile({
         <Avatar src={feed.avatar} className="tile-avatar" />
         <strong>{feed.label}</strong>
         <ScoreBadge insight={insight} />
-        <MicButton feed={feed} compact />
       </div>
       <div className="tile-bottom">
+        <span className="tile-audio" onClick={(e) => e.stopPropagation()}>
+          <GameButton feed={feed} compact />
+          <MicButton feed={feed} compact />
+        </span>
         <span className="status">{insight?.status}</span>
         <TimerText timer={insight?.timer ?? null} now={now} offset={offset} />
         <DeltaText ms={insight?.deltaMs ?? null} />
