@@ -10,8 +10,8 @@ const CDN_IMAGE = /^https:\/\/static-cdn\.jtvnw\.net\/[\w./-]+\.(png|jpe?g|webp|
 const MAX_BYTES = 3_000_000;
 /** Bilder nach 3 Tagen still neu laden (Runner tauschen ihr Bild selten) */
 const REFRESH_MS = 3 * 24 * 3600_000;
-/** Nach einem Fehler erst nach 10 Minuten wieder versuchen */
-const RETRY_MS = 10 * 60_000;
+/** Nach einem Fehler nach 2 Minuten wieder versuchen */
+const RETRY_MS = 2 * 60_000;
 
 export const AVATAR_MIME: Record<string, string> = {
   '.png': 'image/png',
@@ -51,14 +51,18 @@ interface Entry {
  */
 export class AvatarStore extends EventEmitter {
   private index: Record<string, Entry> = {};
-  private readonly pending = new Map<string, Promise<boolean>>();
+  private readonly queued = new Set<string>();
   private readonly failedAt = new Map<string, number>();
+  private worker: Promise<void> | null = null;
+  private retryTimer: NodeJS.Timeout | null = null;
 
   constructor(
     private readonly dir: string,
     /** null = nichts aus dem Netz laden (Tests) */
     private readonly fetcher: Fetcher | null = globalThis.fetch?.bind(globalThis) ?? null,
     private readonly now: () => number = Date.now,
+    /** Pause zwischen zwei Bildern */
+    private readonly gapMs = 700,
   ) {
     super();
     try {
@@ -91,32 +95,50 @@ export class AvatarStore extends EventEmitter {
     if (!this.fetcher) return;
     const t = this.now();
     for (const login of new Set(logins)) {
-      if (this.pending.has(login)) continue;
+      if (this.queued.has(login)) continue;
       const e = this.index[login];
       if (!force) {
         if (e && t - (e.checkedAt ?? e.fetchedAt) < REFRESH_MS && existsSync(join(this.dir, e.file))) continue;
         if (t - (this.failedAt.get(login) ?? -Infinity) < RETRY_MS) continue;
       }
-      const job = this.fetchOne(login)
-        .then((changed) => {
-          this.failedAt.delete(login);
-          if (changed) this.emit('change');
-          return changed;
-        })
-        .catch((err: unknown) => {
-          this.failedAt.set(login, this.now());
-          // Ein vorhandenes älteres Bild bleibt in Gebrauch
-          this.emit('log', `Profilbild ${login}: ${err instanceof Error ? err.message : String(err)}`);
-          return false;
-        })
-        .finally(() => this.pending.delete(login));
-      this.pending.set(login, job);
+      this.queued.add(login);
+    }
+    this.worker ??= this.work().finally(() => (this.worker = null));
+  }
+
+  /** Wartet, bis die Warteschlange abgearbeitet ist (Tests, Aktion „neu laden“). */
+  async settled(): Promise<void> {
+    while (this.worker) await this.worker;
+  }
+
+  /** Nacheinander laden – der Dienst bremst viele gleichzeitige Anfragen. */
+  private async work(): Promise<void> {
+    let first = true;
+    for (const login of this.queued) {
+      if (!first && this.gapMs) await new Promise((r) => setTimeout(r, this.gapMs));
+      first = false;
+      try {
+        const changed = await this.fetchOne(login);
+        this.failedAt.delete(login);
+        if (changed) this.emit('change');
+      } catch (err) {
+        this.failedAt.set(login, this.now());
+        // Ein vorhandenes älteres Bild bleibt in Gebrauch
+        this.emit('log', `Profilbild ${login}: ${err instanceof Error ? err.message : String(err)}`);
+        this.scheduleRetry();
+      }
+      this.queued.delete(login);
     }
   }
 
-  /** Wartet auf alle laufenden Downloads (Tests, Aktion „neu laden“). */
-  async settled(): Promise<void> {
-    await Promise.all([...this.pending.values()]);
+  /** Fehlgeschlagene Bilder nach RETRY_MS noch einmal versuchen. */
+  private scheduleRetry(): void {
+    if (this.retryTimer) return;
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      this.ensure([...this.failedAt.keys()]);
+    }, RETRY_MS + 1000);
+    this.retryTimer.unref?.();
   }
 
   private async fetchOne(login: string): Promise<boolean> {

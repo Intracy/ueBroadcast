@@ -41,7 +41,7 @@ describe('Profilbilder', () => {
   it('lädt das Bild einmal, legt es ab und liefert eine Adresse mit Version', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'ueb-av-'));
     const { fetcher, calls } = fakeTwitch({ elee: url });
-    const store = new AvatarStore(dir, fetcher);
+    const store = new AvatarStore(dir, fetcher, Date.now, 0);
     let changes = 0;
     store.on('change', () => changes++);
 
@@ -66,7 +66,7 @@ describe('Profilbilder', () => {
   it('meldet unbekannte Kanäle und versucht es nicht sofort wieder', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'ueb-av-'));
     const { fetcher, calls } = fakeTwitch({});
-    const store = new AvatarStore(dir, fetcher);
+    const store = new AvatarStore(dir, fetcher, Date.now, 0);
     const logs: string[] = [];
     store.on('log', (t: string) => logs.push(t));
     store.ensure(['niemand']);
@@ -76,6 +76,27 @@ describe('Profilbilder', () => {
     await store.settled();
     expect(calls.length).toBe(1);
     expect(store.url('niemand')).toBeNull();
+  });
+
+  it('lädt mehrere Kanäle nacheinander, nie gleichzeitig', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ueb-av-'));
+    const known: Record<string, string> = {};
+    for (const l of ['aaa', 'bbb', 'ccc']) known[l] = url.replace('abc', l);
+    const { fetcher } = fakeTwitch(known);
+    let open = 0;
+    let maxOpen = 0;
+    const slow: Fetcher = async (u, init) => {
+      maxOpen = Math.max(maxOpen, ++open);
+      await new Promise((r) => setTimeout(r, 5));
+      open--;
+      return fetcher(u, init);
+    };
+    const store = new AvatarStore(dir, slow, Date.now, 0);
+    store.ensure(['aaa', 'bbb']);
+    store.ensure(['ccc']);
+    await store.settled();
+    expect(maxOpen).toBe(1);
+    expect(['aaa', 'bbb', 'ccc'].every((l) => store.url(l))).toBe(true);
   });
 
   it('lädt ohne Netz (Tests) gar nichts', () => {

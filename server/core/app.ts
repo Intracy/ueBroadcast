@@ -49,7 +49,10 @@ export class UebApp extends EventEmitter {
     this.avatars =
       opts.avatars ?? new AvatarStore(join(DATA_DIR, 'avatars'), opts.persist === false ? null : undefined);
     this.avatars.on('change', () => this.active?.refreshAvatars());
-    this.avatars.on('log', (text: string) => this.active?.addLog('system', text));
+    this.avatars.on('log', (text: string) => {
+      console.log(`[Profilbilder] ${text}`);
+      this.active?.addLog('system', text);
+    });
     this.obs = new ObsController(cfg.obsUrl, cfg.obsPassword);
     this.twitch = new TwitchClient(cfg.twitch);
     this.obs.on('status', () => this.emit('change'));
