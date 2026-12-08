@@ -293,7 +293,7 @@ function FeedsTab({ draft, savedIds, update, state, isSm64, word, relay, relayCo
           {draft.feeds.map((f, i) => {
             const status = liveStatus.get(f.id);
             const isNew = !savedIds.has(f.id);
-            const missing = !f.label.trim() || (f.sourceKind !== 'none' && !f.sourceUrl.trim());
+            const missing = !f.label.trim();
             return (
               <li key={f.id}>
                 <button
@@ -313,8 +313,8 @@ function FeedsTab({ draft, savedIds, update, state, isSm64, word, relay, relayCo
                     <span className="tag new">neu</span>
                   ) : missing ? (
                     <span className="tag warn">unvollständig</span>
-                  ) : f.sourceKind === 'none' ? (
-                    <span className="tag">kein Signal</span>
+                  ) : f.sourceKind === 'none' || !f.sourceUrl.trim() ? (
+                    <span className="tag">offline · kein Link</span>
                   ) : (
                     <i className={`dot ${status ?? ''}`} title={status === 'live' ? 'Signal da' : 'kein Signal'} />
                   )}
@@ -596,9 +596,7 @@ function FeedForm({
           <div className="form-grid">
             <label className="field wide" htmlFor={fid('source')}>
               <span>
-                {feed.sourceKind === 'media'
-                  ? 'Stream-Adresse, die OBS abspielt *'
-                  : 'Bild + Spielton (Browser-Adresse) *'}
+                {feed.sourceKind === 'media' ? 'Stream-Adresse, die OBS abspielt' : 'Bild + Spielton (Browser-Adresse)'}
               </span>
               <input
                 id={fid('source')}
@@ -609,8 +607,8 @@ function FeedForm({
                     ? 'srt://ingest.example.com:8890?streamid=read:runner01'
                     : 'https://vdo.ninja/?view=…'
                 }
-                aria-invalid={!feed.sourceUrl.trim()}
               />
+              <small className="muted">Leer lassen = Runner ist offline, es erscheint sein Offline-Bild.</small>
             </label>
             <label className="field wide" htmlFor={fid('mic')}>
               <span>Mikrofon des {singular}s (Browser-Adresse, nur Ton)</span>

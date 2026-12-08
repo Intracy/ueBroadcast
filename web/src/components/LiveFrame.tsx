@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import type { FeedState } from '../../../shared/types';
 import { playerUrl, youtubeId, youtubeStartOf } from '../../../shared/streamUrl';
 import { YouTubeLive } from './YouTubeLive';
@@ -62,24 +62,68 @@ export const LiveFrame = memo(function LiveFrame({
   label,
   bitrateKbps,
   scalePct,
+  offlineImage,
 }: {
   url: string;
   label: string;
   bitrateKbps?: number;
   scalePct?: number;
+  offlineImage?: string | null;
 }) {
+  const ref = useRef<HTMLIFrameElement>(null);
+  const vdo = isVdoNinja(url);
+  // VDO.Ninja meldet über die IFRAME-API, ob der Stream ankommt; bis dahin (und nach einem Abbruch) Offline-Bild
+  const [connected, setConnected] = useState(false);
+  useEffect(() => {
+    if (!vdo) return;
+    setConnected(false);
+    const onMessage = (e: MessageEvent) => {
+      if (!ref.current || e.source !== ref.current.contentWindow) return;
+      const d = e.data as Record<string, unknown> | null;
+      if (!d || typeof d !== 'object') return;
+      if (d.action === 'view-connection') setConnected(!!d.value);
+      else if (d.action === 'new-view-connection') setConnected(true);
+      else if (d.action === 'end-view-connection') setConnected(false);
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [url, vdo]);
   return (
-    <iframe
-      className="live-frame"
-      src={previewSrc(url, bitrateKbps, scalePct, location.hostname, location.origin)}
-      title={`Live-Bild ${label}`}
-      allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-      referrerPolicy="strict-origin-when-cross-origin"
-      tabIndex={-1}
-      loading="eager"
-    />
+    <>
+      <iframe
+        ref={ref}
+        className="live-frame"
+        src={previewSrc(url, bitrateKbps, scalePct, location.hostname, location.origin)}
+        title={`Live-Bild ${label}`}
+        allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+        referrerPolicy="strict-origin-when-cross-origin"
+        tabIndex={-1}
+        loading="eager"
+      />
+      {vdo && !connected && offlineImage && <OfflineImage src={offlineImage} label={label} />}
+    </>
   );
 });
+
+/** Offline-Bild eines Runners über die ganze Fläche. */
+export function OfflineImage({ src, label }: { src: string; label: string }) {
+  return <img className="offline-frame" src={src} alt={`${label} offline`} draggable={false} />;
+}
+
+function isVdoNinja(url: string): boolean {
+  try {
+    return /(^|\.)(vdo|obs)\.ninja$/i.test(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** Kein Bild vom Runner zu erwarten: kein Link eingetragen oder als offline gemeldet. */
+export function feedOffline(feed: FeedState | undefined, simulation: boolean): boolean {
+  if (!feed) return false;
+  if (simulation) return feed.status === 'offline';
+  return feed.sourceKind === 'none' || feed.status === 'offline';
+}
 
 /** YouTube-Video aus einem Link (für den Player über die offizielle IFrame-API). */
 export function youtubeVideo(url: string | null | undefined): { id: string; start: number | null } | null {
@@ -105,5 +149,13 @@ export function LiveFeed({
 }) {
   const yt = youtubeVideo(feed.previewUrl);
   if (yt) return <YouTubeLive videoId={yt.id} start={yt.start} label={feed.label} />;
-  return <LiveFrame url={feed.previewUrl!} label={feed.label} bitrateKbps={bitrateKbps} scalePct={scalePct} />;
+  return (
+    <LiveFrame
+      url={feed.previewUrl!}
+      label={feed.label}
+      bitrateKbps={bitrateKbps}
+      scalePct={scalePct}
+      offlineImage={feed.offlineImage}
+    />
+  );
 }

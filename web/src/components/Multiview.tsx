@@ -2,7 +2,7 @@ import type { FeedInsight, FeedState, ProductionState } from '../../../shared/ty
 import { send, useStore } from '../api';
 import { formatUi } from '../formats';
 import { DeltaText, ScoreBadge, TimerText } from './bits';
-import { LiveFeed, canShowLive } from './LiveFrame';
+import { LiveFeed, OfflineImage, canShowLive, feedOffline } from './LiveFrame';
 import { CamVideo, startCam, useCommentaryCam } from './CommentaryCam';
 import { HOST_FEED_ID, hostOf } from '../../../shared/host';
 import { nextMicMode, type MicMode } from '../../../shared/mics';
@@ -180,6 +180,8 @@ function FeedTile({
       <div className="tile-video">
         {showVideo ? (
           <LiveFeed feed={feed} bitrateKbps={600} scalePct={35} />
+        ) : feed.offlineImage && feedOffline(feed, simulation) ? (
+          <OfflineImage src={feed.offlineImage} label={feed.label} />
         ) : (
           <div className={`tile-placeholder hue-${index % 6}`}>
             {feed.status === 'offline' ? (

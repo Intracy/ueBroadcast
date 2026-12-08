@@ -11,7 +11,7 @@ import type {
 import { HOST_FEED_ID, TICKER_RESERVE, boardBand, hostOf, hostRect } from '../../../shared/host';
 import { CamVideo, useCommentaryCam } from './CommentaryCam';
 import { DeltaText, TimerText } from './bits';
-import { LiveFeed, canShowLive } from './LiveFrame';
+import { LiveFeed, canShowLive, OfflineImage, feedOffline } from './LiveFrame';
 import type { BoardData } from '../formats/board';
 import { BoardFull, BoardLower, BoardStrip } from '../overlay/Boards';
 import { Backdrop } from '../overlay/EventBackdrop';
@@ -150,12 +150,16 @@ export function Monitor({
               }}
               title={onSelectSlot ? 'Slot wählen, dann Feed anklicken oder Feed hierher ziehen' : undefined}
             >
-              {live && host.mode !== 'full' && feed && canShowLive(feed, simulation) && (
+              {host.mode !== 'full' && feed && live && canShowLive(feed, simulation) ? (
                 <LiveFeed
                   feed={feed}
                   bitrateKbps={kind === 'program' ? 1500 : 1000}
                   scalePct={kind === 'program' ? 66 : 50}
                 />
+              ) : (
+                host.mode !== 'full' &&
+                feed?.offlineImage &&
+                feedOffline(feed, simulation) && <OfflineImage src={feed.offlineImage} label={feed.label} />
               )}
               {isHost && host.mode !== 'full' && cam.stream && (
                 <CamVideo stream={cam.stream} label={commentary!.label} />

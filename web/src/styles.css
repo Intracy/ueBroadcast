@@ -3297,3 +3297,13 @@ tr.phase-finished td:first-child {
   background: var(--md-sys-color-surface-container-highest);
   color: var(--on-surface-variant);
 }
+
+/* Offline-Bild eines Runners in Multiview und Monitoren */
+.offline-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}

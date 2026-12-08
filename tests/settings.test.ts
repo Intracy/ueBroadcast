@@ -92,7 +92,8 @@ describe('Einstellungen: Produktion', () => {
     expect(() => mergeProductionSettings(baseConfig, dup)).toThrow(/doppelt/);
     const noUrl = productionSettingsView(baseConfig);
     noUrl.feeds[1] = { ...noUrl.feeds[1], sourceUrl: '' };
-    expect(() => mergeProductionSettings(baseConfig, noUrl)).toThrow(/Signal-Adresse fehlt/);
+    // Ohne Link: kein Fehler, der Runner gilt als offline
+    expect(mergeProductionSettings(baseConfig, noUrl).feeds[1].source).toBeUndefined();
     const badUrl = productionSettingsView(baseConfig);
     badUrl.feeds[1] = { ...badUrl.feeds[1], previewUrl: 'ftp://x' };
     expect(() => mergeProductionSettings(baseConfig, badUrl)).toThrow(/Vorschau-Adresse/);

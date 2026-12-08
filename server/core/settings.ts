@@ -159,8 +159,8 @@ function cleanFeed(raw: FeedSettings, index: number): FeedConfig {
   const feed: FeedConfig = { id, label };
   const kind = raw.sourceKind;
   const sourceUrl = trimStr(raw.sourceUrl, 1000);
-  if (kind === 'media' || kind === 'browser') {
-    if (!sourceUrl) throw new ActionError(`${label}: Signal-Adresse fehlt (oder Signalquelle auf „keine“ stellen)`);
+  // Ohne Link gilt der Runner als offline (Offline-Bild); kein Pflichtfeld
+  if ((kind === 'media' || kind === 'browser') && sourceUrl) {
     checkUrl(
       sourceUrl,
       kind === 'media' ? ['srt', 'rtmp', 'rtmps', 'rtsp', 'http', 'https', 'udp'] : ['http', 'https'],
