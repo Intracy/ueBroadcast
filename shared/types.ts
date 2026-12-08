@@ -120,6 +120,8 @@ export interface GraphicsState {
   boardFull: boolean;
   /** Tabelle als Lower Third, solange der Kommentar im Vollbild ist */
   hostBoard: boolean;
+  /** Mini-Tabelle (die besten fünf) als Lower Third über jeder Szene */
+  miniBoard: boolean;
   ticker: boolean;
   lowerThird: LowerThird;
 }

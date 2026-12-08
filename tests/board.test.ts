@@ -51,5 +51,9 @@ describe('Tabellen-Grafiken in der Produktion', () => {
     expect(p.getLog().at(-1)?.text).toContain('Tabelle im Vollbild');
     await p.handleAction('graphics', { patch: { boardFull: false } });
     expect(p.getLog().at(-1)?.text).toContain('ausgeblendet');
+    expect(p.getState().graphics.miniBoard).toBe(false);
+    await p.handleAction('graphics', { patch: { miniBoard: true } });
+    expect(p.getState().graphics.miniBoard).toBe(true);
+    expect(p.getState().log.at(-1)?.text).toBe('Mini-Tabelle eingeblendet');
   });
 });

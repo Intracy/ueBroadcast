@@ -6,7 +6,7 @@ import { formatUi } from '../formats';
 import { HOST_FEED_ID, TICKER_RESERVE, boardBand, hostOf, hostRect } from '../../../shared/host';
 import { BoardFull, BoardLower, BoardStrip } from './Boards';
 import { Backdrop } from './EventBackdrop';
-import { backdropSpots, coveredAreas } from './backdrop';
+import { backdropSpots, coveredAreas, miniBoardRect } from './backdrop';
 import { withAvatars } from '../formats/board';
 import { Avatar } from '../components/Avatar';
 
@@ -86,10 +86,15 @@ function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: num
   const tickerItems = g.ticker && !boardFull ? tickerCandidates(prod) : [];
   // Tabellen-Band im freien Platz unter den Feeds; die Bauchbinde hat Vorrang
   const band = !pause && !fullHost && g.boardStrip && board ? boardBand(layout, g.ticker) : null;
-  const showBand = !!band && !g.lowerThird.visible;
-  const hostBoard = fullHost && g.hostBoard && !!board;
-  // Namensschilder unten nicht unter den Ticker schieben
-  const bottomEdge = tickerItems.length > 0 ? 1 - 72 / 1080 : 1;
+  // Mini-Tabelle: im Kommentar-Vollbild (Schalter dort) oder über jeder Szene
+  const hostBoard = !!board && !boardFull && ((fullHost && g.hostBoard) || (!pause && g.miniBoard));
+  const showBand = !!band && !g.lowerThird.visible && !hostBoard;
+  // Namensschilder unten nicht unter Ticker oder Mini-Tabelle schieben
+  const bottomEdge = hostBoard
+    ? miniBoardRect(tickerItems.length > 0).y - 8 / 1080
+    : tickerItems.length > 0
+      ? 1 - 72 / 1080
+      : 1;
 
   return (
     <>

@@ -92,7 +92,14 @@ export function BoardLower({
 }) {
   return (
     <div className={`ovb-lower ${tickerOn ? 'above-ticker' : ''}`}>
-      <BoardLabel data={data} branding={branding} />
+      {branding?.logo ? (
+        // Nur das Event-Logo, mittig – ohne Titel und Wertung
+        <div className="ovb-label with-logo logo-only">
+          <img className="ovb-label-logo" src={branding.logo} alt={data.title} />
+        </div>
+      ) : (
+        <BoardLabel data={data} branding={branding} />
+      )}
       <div
         className="ovb-grid"
         style={{ gridTemplateColumns: `repeat(${Math.min(5, data.rows.length)}, minmax(0, 1fr))` }}

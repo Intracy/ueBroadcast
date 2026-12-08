@@ -77,11 +77,15 @@ export function Monitor({
   const cam = useCommentaryCam(!!box || hostInSlot);
   // Tabellen-Grafiken: Band unter den Feeds, Lower Third im Kommentar-Vollbild, Vollbild (nur Programm)
   const band =
-    board && graphics?.boardStrip && host.mode !== 'full' && !graphics.lowerThird.visible
+    board && graphics?.boardStrip && !graphics.miniBoard && host.mode !== 'full' && !graphics.lowerThird.visible
       ? boardBand(layout, tickerOn)
       : null;
-  const lowerBoard = !!board && !!graphics?.hostBoard && host.mode === 'full' && !!box;
   const fullBoard = kind === 'program' && !!board && !!graphics?.boardFull;
+  const lowerBoard =
+    !!board &&
+    !fullBoard &&
+    ((!!graphics?.hostBoard && host.mode === 'full' && !!box) ||
+      (!!graphics?.miniBoard && (host.mode === 'full' || (layout?.slots.length ?? 0) > 0)));
   // Live-Bild-Schalter auch in der Simulation, sobald Runner Links hinterlegt haben
   const hasLinks = [...feeds.values()].some((f) => !!f.previewUrl);
   const onAir = new Set(Object.values(comp.slots).filter((f): f is string => !!f));

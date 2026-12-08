@@ -215,6 +215,16 @@
   margin-bottom: 2px;
 }
 
+.ovb-label.logo-only {
+  justify-content: center;
+  padding: 10px 16px;
+}
+
+.ovb-label.logo-only .ovb-label-logo {
+  max-height: 100%;
+  margin: 0;
+}
+
 .ovb-label strong {
   font-size: 26px;
   font-weight: 900;

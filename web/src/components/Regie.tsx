@@ -113,6 +113,10 @@ export function Regie({ state, production, offset }: Props) {
         send('graphics', { patch: { boardFull: !production.graphics.boardFull } });
         return;
       }
+      if (e.key.toLowerCase() === 'n' && hasBoard) {
+        send('graphics', { patch: { miniBoard: !production.graphics.miniBoard } });
+        return;
+      }
       const layout = production.layouts.find((l) => l.hotkey && l.hotkey.toLowerCase() === e.key.toLowerCase());
       if (layout) send('preview.layout', { layoutId: layout.id });
     };
@@ -174,6 +178,18 @@ export function Regie({ state, production, offset }: Props) {
                 <kbd>L</kbd>
               </button>
             )}
+            {hasBoard && (
+              <button
+                className={`btn small board-btn ${production.graphics.miniBoard ? 'live' : ''}`}
+                onClick={() => send('graphics', { patch: { miniBoard: !production.graphics.miniBoard } })}
+                title="Die besten fünf als Lower Third über jeder Szene – Taste N"
+                aria-pressed={production.graphics.miniBoard}
+              >
+                <Icon name="leaderboard" size={18} />
+                Mini-Tabelle
+                <kbd>N</kbd>
+              </button>
+            )}
             {production.autopilot && (
               <div className="chip status warn">
                 <Icon name="smart_toy" size={18} />
@@ -216,7 +232,8 @@ export function Regie({ state, production, offset }: Props) {
             </button>
           ))}
           <span className="hint muted small">
-            Slot wählen → Feed klicken (1–0) oder ziehen · Enter = Take · K/O = Kommentar · M = Marker · L = Tabelle
+            Slot wählen → Feed klicken (1–0) oder ziehen · Enter = Take · K/O = Kommentar · M = Marker · L = Tabelle · N
+            = Mini-Tabelle
           </span>
         </div>
 

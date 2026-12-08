@@ -77,6 +77,7 @@ export class Production extends EventEmitter {
     boardStrip: true,
     boardFull: false,
     hostBoard: false,
+    miniBoard: false,
     ticker: true,
     lowerThird: { visible: false, title: '', subtitle: '' },
   };
@@ -665,6 +666,9 @@ export class Production extends EventEmitter {
             'graphics',
             patch.boardFull ? 'Tabelle im Vollbild eingeblendet' : 'Vollbild-Tabelle ausgeblendet',
           );
+        }
+        if (typeof patch.miniBoard === 'boolean' && patch.miniBoard !== this.graphics.miniBoard) {
+          this.addLog('graphics', patch.miniBoard ? 'Mini-Tabelle eingeblendet' : 'Mini-Tabelle ausgeblendet');
         }
         this.graphics = {
           ...this.graphics,

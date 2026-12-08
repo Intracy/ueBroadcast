@@ -38,8 +38,9 @@ export function coveredAreas(args: {
     if (box) areas.push(box);
   }
   if (tickerOn) areas.push({ x: 0, y: 1 - TICKER_RESERVE, w: 1, h: TICKER_RESERVE });
+  if (g?.miniBoard && hasBoard) areas.push(miniBoardRect(tickerOn));
   if (g?.lowerThird.visible) areas.push(px(72, 760, 860, 200));
-  else if (g?.boardStrip && hasBoard) {
+  else if (g?.boardStrip && hasBoard && !g.miniBoard) {
     const band = boardBand(layout, tickerOn);
     if (band) areas.push(band);
   }
@@ -72,4 +73,9 @@ export function backdropSpots(
       })
     : null;
   return { logo, partner };
+}
+
+/** Fläche der Mini-Tabelle (Lower Third, wie .ovb-lower in boards.css): 96 px Rand, 118 px hoch. */
+export function miniBoardRect(tickerOn: boolean): Rect {
+  return px(96, 1080 - (tickerOn ? 96 : 40) - 118, 1920 - 192, 118);
 }
