@@ -3024,3 +3024,188 @@ tr.phase-finished td:first-child {
   flex: 1;
   min-width: 0;
 }
+
+/* Statusseite: Ampel je Runner */
+.status-page {
+  padding: 8px 24px 32px;
+  display: grid;
+  gap: 20px;
+  max-width: 1400px;
+}
+
+.status-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.status-head h2 {
+  margin: 0 0 4px;
+  font: var(--md-sys-typescale-title-large);
+}
+
+.status-head p {
+  margin: 0;
+}
+
+.status-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 16px;
+}
+
+.runner-status {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--md-sys-color-surface-container);
+  border: 2px solid transparent;
+}
+
+.runner-status.complete {
+  border-color: var(--tally-preview);
+}
+
+.runner-status-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: var(--md-sys-typescale-title-medium);
+}
+
+.runner-status-head strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-avatar {
+  width: 36px;
+  height: 36px;
+}
+
+.status-all-ok {
+  color: var(--tally-preview);
+}
+
+.runner-status-checks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.status-light {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 10px 6px 8px;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  font: inherit;
+  text-align: center;
+  color: #fff;
+  transition:
+    transform 0.1s,
+    filter 0.15s;
+}
+
+.status-light:hover {
+  filter: brightness(1.08);
+}
+
+.status-light:active {
+  transform: scale(0.97);
+}
+
+.status-light:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.status-light.ok {
+  background: #1f9d55;
+}
+
+.status-light.bad {
+  background: #d63a3a;
+  box-shadow: 0 0 0 0 rgb(214 58 58 / 0.6);
+  animation: status-pulse 2s infinite;
+}
+
+.status-light.wait {
+  background: var(--md-sys-color-surface-container-highest);
+  color: var(--on-surface-variant);
+}
+
+.status-light.off {
+  background: transparent;
+  color: var(--on-surface-variant);
+  border: 2px dashed var(--outline-variant);
+}
+
+.status-light-label {
+  font: var(--md-sys-typescale-label-large);
+  font-weight: 700;
+}
+
+.status-light-text {
+  font: var(--md-sys-typescale-label-small);
+  opacity: 0.92;
+  max-width: 100%;
+}
+
+@keyframes status-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(214 58 58 / 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgb(214 58 58 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(214 58 58 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-light.bad {
+    animation: none;
+  }
+}
+
+.status-dialog-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.status-dialog-state.ok {
+  color: var(--tally-preview);
+}
+
+.status-dialog-state.bad {
+  color: var(--md-sys-color-error);
+}
+
+/* Unsichtbare VDO.Ninja-Prüfverbindungen (nicht display:none, damit der Browser sie nicht drosselt) */
+.vdo-probes {
+  position: fixed;
+  left: -10px;
+  top: -10px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.vdo-probe {
+  width: 1px;
+  height: 1px;
+  border: 0;
+}

@@ -182,6 +182,8 @@ async function main() {
     } catch (err) {
       console.warn(`LiveSplit: ${err.message} – neuer Versuch in 3 s`);
       ls.socket?.destroy();
+      // Lebenszeichen: Die Regie sieht „Relay läuft, LiveSplit fehlt“
+      await post({ livesplit: false }).catch(() => undefined);
       await sleep(3000);
     }
   }

@@ -6,12 +6,13 @@ import { Icon, type IconName } from '../theme/Icon';
 import { NEXT_THEME, THEME_LABEL, setTheme, useTheme } from '../theme/theme';
 import { Dialog } from './Dialog';
 
-export type Page = 'regie' | 'produktionen' | 'einstellungen';
+export type Page = 'regie' | 'status' | 'produktionen' | 'einstellungen';
 
 // ------------------------------------------------------------------ Navigationsleiste (Navigation Rail)
 
 const DESTINATIONS: Array<{ id: Page; label: string; icon: IconName; route: string }> = [
   { id: 'regie', label: 'Regie', icon: 'live_tv', route: 'regie' },
+  { id: 'status', label: 'Status', icon: 'check_circle', route: 'status' },
   { id: 'produktionen', label: 'Produktionen', icon: 'video_library', route: 'produktionen' },
   { id: 'einstellungen', label: 'Einstellungen', icon: 'settings', route: 'einstellungen' },
 ];
@@ -28,7 +29,7 @@ export function NavRail({ page, go, hasProduction }: { page: Page; go: (r: strin
       <div className="nav-rail-items">
         {DESTINATIONS.map((d) => {
           const active = page === d.id;
-          const disabled = d.id === 'regie' && !hasProduction;
+          const disabled = (d.id === 'regie' || d.id === 'status') && !hasProduction;
           return (
             <button
               key={d.id}
@@ -69,6 +70,7 @@ interface Props {
 
 const PAGE_TITLE: Record<Page, string> = {
   regie: 'Regie',
+  status: 'Status der Runner',
   produktionen: 'Produktionen',
   einstellungen: 'Einstellungen',
 };

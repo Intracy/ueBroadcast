@@ -225,6 +225,15 @@ var errCode = errors.New("code")
 
 func post(client *http.Client, endpoint string, s snapshot) error {
 	body, _ := json.Marshal(s)
+	return send(client, endpoint, body)
+}
+
+// Lebenszeichen ohne LiveSplit: Die Regie sieht dann „Relay läuft, LiveSplit fehlt“.
+func heartbeat(client *http.Client, endpoint string) error {
+	return send(client, endpoint, []byte(`{"livesplit":false}`))
+}
+
+func send(client *http.Client, endpoint string, body []byte) error {
 	res, err := client.Post(endpoint, "application/json", bytes.NewReader(body))
 	if err != nil {
 		return err
@@ -238,6 +247,25 @@ func post(client *http.Client, endpoint string, s snapshot) error {
 		return fmt.Errorf("Regie antwortet %d: %s", res.StatusCode, strings.TrimSpace(string(msg)))
 	}
 	return nil
+}
+
+// Code ungültig (z. B. von der Regie erneuert): direkt nach dem neuen fragen, liefert die neue Adresse.
+func renewCode(store string) string {
+	fmt.Println()
+	fmt.Println("Die Regie kennt diesen Code nicht (mehr). Bitte den neuen Relay-Code von der Regie holen.")
+	_ = os.Remove(store)
+	for {
+		code := askCode()
+		u, _, err := checkCode(code)
+		if err != nil {
+			fmt.Printf("Der Code passt nicht: %v\n", err)
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(store), 0o700); err == nil {
+			_ = os.WriteFile(store, []byte(code), 0o600)
+		}
+		return u.String()
+	}
 }
 
 func stamp() string { return time.Now().Format("15:04:05") }
@@ -257,6 +285,9 @@ func run(endpoint, lsAddr, store string) {
 		ls, err := dialLiveSplit(lsAddr)
 		if err != nil {
 			note("LiveSplit nicht erreichbar – in LiveSplit: Rechtsklick → Control → Start TCP Server")
+			if errors.Is(heartbeat(client, endpoint), errCode) {
+				endpoint = renewCode(store)
+			}
 			time.Sleep(3 * time.Second)
 			continue
 		}
@@ -273,23 +304,7 @@ func run(endpoint, lsAddr, store string) {
 			if key != lastKey || time.Since(lastSent) > 5*time.Second {
 				switch err := post(client, endpoint, s); {
 				case errors.Is(err, errCode):
-					// Code ungültig (z. B. von der Regie erneuert): direkt nach dem neuen fragen
-					fmt.Println()
-					fmt.Println("Die Regie kennt diesen Code nicht (mehr). Bitte den neuen Relay-Code von der Regie holen.")
-					_ = os.Remove(store)
-					for {
-						code := askCode()
-						u, _, err := checkCode(code)
-						if err != nil {
-							fmt.Printf("Der Code passt nicht: %v\n", err)
-							continue
-						}
-						endpoint = u.String()
-						if err := os.MkdirAll(filepath.Dir(store), 0o700); err == nil {
-							_ = os.WriteFile(store, []byte(code), 0o600)
-						}
-						break
-					}
+					endpoint = renewCode(store)
 					lastKey = ""
 					continue
 				case err != nil:

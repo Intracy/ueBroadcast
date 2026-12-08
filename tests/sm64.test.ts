@@ -47,6 +47,7 @@ const feed = (id: string, extra: Partial<FeedState> = {}): FeedState => ({
   lastProgramAt: null,
   mic: null,
   avatar: null,
+  relay: null,
   ...extra,
 });
 

@@ -4,6 +4,7 @@ import { Home } from './components/Home';
 import { Regie } from './components/Regie';
 import { Toasts } from './components/Toasts';
 import { Settings } from './components/Settings';
+import { StatusPage } from './components/Status';
 
 export function App() {
   const { state, connected, offset } = useStore();
@@ -26,7 +27,9 @@ export function App() {
       ? 'einstellungen'
       : section === 'produktionen' || !state.production
         ? 'produktionen'
-        : 'regie';
+        : section === 'status'
+          ? 'status'
+          : 'regie';
 
   return (
     <div className="app">
@@ -35,6 +38,7 @@ export function App() {
         <TopBar state={state} connected={connected} page={page} go={go} offset={offset} />
         {page === 'einstellungen' && <Settings state={state} tab={sub} go={go} />}
         {page === 'produktionen' && <Home state={state} go={go} />}
+        {page === 'status' && <StatusPage production={state.production!} offset={offset} go={go} />}
         {page === 'regie' && <Regie state={state} production={state.production!} offset={offset} />}
       </div>
       <Toasts />

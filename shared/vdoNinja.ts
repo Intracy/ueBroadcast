@@ -72,3 +72,31 @@ export function streamIdOf(url: string): string | null {
   if (!id) return null;
   return id.endsWith(MIC_SUFFIX) ? id.slice(0, -MIC_SUFFIX.length) : id;
 }
+
+/** Download des Split-Relays für Windows (liegt im Repository unter runner/). */
+export const RELAY_EXE_URL = 'https://github.com/Intracy/ueBroadcast/raw/main/runner/ueBroadcast-Split-Relay.exe';
+
+/** Alles, was ein Runner bekommt, als Nachricht zum Weitergeben. */
+export function runnerPackage(name: string, links: VdoLinks | null, relayCode: string | null): string {
+  const lines = [`70 Star Invitational – deine persönlichen Links, ${name}`, ''];
+  if (links) {
+    lines.push('1) Bild + Spielton (OBS Virtuelle Kamera + virtuelles Audiokabel):', links.gamePush, '');
+    lines.push('2) Mikrofon (nur Ton):', links.micPush, '');
+  }
+  if (relayCode) lines.push('3) Relay-Code für LiveSplit (einmal ins Split-Relay einfügen):', relayCode, '');
+  lines.push('Bitte nicht weitergeben – die Links sind nur für dich.');
+  return lines.join('\n');
+}
+
+/**
+ * Unsichtbarer Prüf-Link für die Statusseite: verbindet sich mit dem Stream, holt aber weder Bild noch Ton
+ * (belastet die Leitung des Runners nicht) und meldet die Verbindung über die IFRAME-API.
+ */
+export function probeUrl(viewId: string): string {
+  return `${BASE}?${query([
+    ['view', viewId],
+    ['novideo', null],
+    ['noaudio', null],
+    ['cleanoutput', null],
+  ])}`;
+}

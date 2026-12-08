@@ -114,6 +114,7 @@ export class Production extends EventEmitter {
       lastProgramAt: null,
       mic: f.mic?.url ? { mode: 'auto' as MicMode, open: false } : null,
       avatar: deps.avatarUrl?.(f) ?? null,
+      relay: null,
     }));
     const defaultLayout = this.layoutById(config.defaultLayout ?? 'featured') ?? this.layouts[0];
     this.preview = emptyComposition(defaultLayout);
@@ -710,9 +711,15 @@ export class Production extends EventEmitter {
   }
 
   ingest(feedId: string, data: unknown): void {
-    if (!this.feedById(feedId)) throw new ActionError(`Unbekannter Feed "${feedId}"`);
-    if (!this.format.ingest) throw new ActionError('Dieses Format nimmt keine externen Daten an');
-    this.format.ingest(feedId, data);
+    const feed = this.feeds.find((f) => f.id === feedId);
+    if (!feed) throw new ActionError(`Unbekannter Feed "${feedId}"`);
+    // Lebenszeichen des Relays ohne LiveSplit: nur für die Statusseite merken
+    const heartbeat = !!data && typeof data === 'object' && (data as Record<string, unknown>).livesplit === false;
+    if (!heartbeat) {
+      if (!this.format.ingest) throw new ActionError('Dieses Format nimmt keine externen Daten an');
+      this.format.ingest(feedId, data);
+    }
+    feed.relay = { at: this.now(), livesplit: !heartbeat };
     this.changed();
   }
 

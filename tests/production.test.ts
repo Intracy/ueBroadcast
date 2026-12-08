@@ -28,6 +28,17 @@ function make(config: Partial<ProductionConfig> = {}) {
 }
 
 describe('Produktion', () => {
+  it('merkt sich Meldungen des Split-Relays samt Lebenszeichen ohne LiveSplit', () => {
+    const p = make({ simulation: { enabled: false } });
+    const relayOf = () => p.getState().feeds.find((f) => f.id === 'r2')?.relay;
+    expect(relayOf()).toBeNull();
+    p.ingest('r2', { livesplit: false });
+    expect(relayOf()).toMatchObject({ livesplit: false });
+    p.ingest('r2', { phase: 'Running', splitIndex: 0, currentMs: 1000 });
+    expect(relayOf()).toMatchObject({ livesplit: true });
+    expect(() => p.ingest('xx', { livesplit: false })).toThrow(/Unbekannter Feed/);
+  });
+
   it('belegt die Vorschau und bringt sie per Take auf Sendung', async () => {
     const p = make();
     await p.handleAction('preview.layout', { layoutId: 'duo' });

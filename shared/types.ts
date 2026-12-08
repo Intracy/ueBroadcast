@@ -21,6 +21,8 @@ export interface FeedState {
   mic: { mode: MicMode; open: boolean } | null;
   /** Profilbild (Twitch) als Adresse auf diesem Server; null = keins */
   avatar: string | null;
+  /** Letzte Meldung des Split-Relays (Server-Zeit) und ob LiveSplit dabei erreichbar war; null = noch nie */
+  relay: { at: number; livesplit: boolean } | null;
 }
 
 /** Slot in einem Layout, Koordinaten relativ zur Leinwand (0–1). */

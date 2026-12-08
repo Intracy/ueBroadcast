@@ -9,7 +9,7 @@ import type {
   SourceKind,
 } from '../../../shared/settings';
 import { ingestAddresses, nextFeedId } from '../../../shared/settings';
-import { newStreamId, streamIdOf, vdoLinks, type VdoLinks } from '../../../shared/vdoNinja';
+import { newStreamId, runnerPackage, streamIdOf, vdoLinks } from '../../../shared/vdoNinja';
 import { formatDuration, parseDuration } from '../../../shared/format';
 import { apiRequest, pushToast, send, useStore } from '../api';
 import { Avatar } from './Avatar';
@@ -368,17 +368,6 @@ interface FeedFormProps {
 }
 
 /** Text, den die Regie dem Runner schickt: seine zwei VDO.Ninja-Links und der Relay-Code. */
-function runnerPackage(name: string, links: VdoLinks | null, relayCode: string | null): string {
-  const lines = [`70 Star Invitational – deine persönlichen Links, ${name}`, ''];
-  if (links) {
-    lines.push('1) Bild + Spielton (OBS Virtuelle Kamera + virtuelles Audiokabel):', links.gamePush, '');
-    lines.push('2) Mikrofon (nur Ton):', links.micPush, '');
-  }
-  if (relayCode) lines.push('3) Relay-Code für LiveSplit (einmal ins Split-Relay einfügen):', relayCode, '');
-  lines.push('Bitte nicht weitergeben – die Links sind nur für dich.');
-  return lines.join('\n');
-}
-
 function FeedForm({
   feed,
   index,
@@ -725,7 +714,7 @@ function FeedForm({
   );
 }
 
-function CopyLine({ label, value }: { label: string; value: string }) {
+export function CopyLine({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="copyline">
