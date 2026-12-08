@@ -15,6 +15,7 @@ import { LiveFeed, canShowLive } from './LiveFrame';
 import type { BoardData } from '../formats/board';
 import { BoardFull, BoardLower, BoardStrip } from '../overlay/Boards';
 import { Backdrop } from '../overlay/EventBackdrop';
+import { Avatar } from './Avatar';
 import { backdropSpots, coveredAreas } from '../overlay/backdrop';
 
 interface Props {
@@ -163,7 +164,10 @@ export function Monitor({
                 </div>
               ) : feed ? (
                 <div className="slot-info">
-                  <strong>{feed.label}</strong>
+                  <strong className="slot-name">
+                    <Avatar src={feed.avatar} className="slot-avatar" />
+                    {feed.label}
+                  </strong>
                   <span>
                     {ins?.stats} <TimerText timer={ins?.timer ?? null} now={now} offset={offset} />{' '}
                     <DeltaText ms={ins?.deltaMs ?? null} />

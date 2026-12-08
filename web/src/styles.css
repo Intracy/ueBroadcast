@@ -3209,3 +3209,16 @@ tr.phase-finished td:first-child {
   height: 1px;
   border: 0;
 }
+
+.slot-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.slot-avatar {
+  width: 1.5em;
+  height: 1.5em;
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.5);
+}

@@ -64,8 +64,22 @@ export function gridSlots(count: number): SlotDef[] {
 }
 
 export function defaultLayouts(feedCount: number): LayoutDef[] {
-  return BASE_LAYOUTS.map((l) => (l.id === 'grid' ? { ...l, slots: gridSlots(feedCount) } : l));
+  const out: LayoutDef[] = [];
+  for (const l of BASE_LAYOUTS) {
+    if (l.id === 'grid') {
+      // 5er bis 9er – so weit es Feeds gibt, plus einer für die Kommentar-Kamera (z. B. 8 Runner → bis 9er)
+      for (const n of [5, 6, 7, 8, 9]) {
+        if (n > feedCount + 1) break;
+        out.push({ id: `grid${n}`, name: `${n}er`, hotkey: GROUP_HOTKEYS[n], slots: gridSlots(n) });
+      }
+      out.push({ ...l, slots: gridSlots(feedCount) });
+    } else out.push(l);
+  }
+  return out;
 }
+
+/** Tastenkürzel der Gruppen-Layouts (Zahlen sind für die Feeds belegt) */
+const GROUP_HOTKEYS: Record<number, string> = { 5: 'a', 6: 's', 7: 'd', 8: 'f', 9: 'g' };
 
 /** Standard-Layouts für 10 Feeds (Rückwärtskompatibilität, Tests). */
 export const DEFAULT_LAYOUTS: LayoutDef[] = defaultLayouts(10);

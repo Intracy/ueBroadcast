@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_LAYOUTS,
+  defaultLayouts,
   assignFeed,
   emptyComposition,
   gridSlots,
@@ -49,6 +50,30 @@ describe('Layouts', () => {
     const g = gridSlots(10);
     expect(g[0].w).toBeCloseTo(0.25, 9);
     expect(g[8].x).toBeCloseTo(0.25, 9);
+  });
+
+  it('bietet 5er bis 9er passend zur Zahl der Feeds', () => {
+    const ids = (n: number) => defaultLayouts(n).map((l) => l.id);
+    expect(ids(8)).toEqual([
+      'single',
+      'duo',
+      'featured',
+      'quad',
+      'grid5',
+      'grid6',
+      'grid7',
+      'grid8',
+      'grid9',
+      'grid',
+      'pause',
+    ]);
+    expect(ids(4)).toContain('grid5');
+    expect(ids(4)).not.toContain('grid6');
+    const nine = defaultLayouts(8).find((l) => l.id === 'grid9')!;
+    expect(nine).toMatchObject({ name: '9er', hotkey: 'g' });
+    expect(nine.slots).toHaveLength(9);
+    const keys = defaultLayouts(9).map((l) => l.hotkey);
+    expect(new Set(keys).size).toBe(keys.length);
   });
 
   it('hat alle Slots innerhalb der Leinwand', () => {
