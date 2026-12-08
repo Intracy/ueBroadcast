@@ -106,7 +106,8 @@ export interface ProductionConfig {
   layouts?: LayoutDef[];
   defaultLayout?: string;
   /** Ingest-Server: `host` für automatisch erzeugte Adressen, `mediamtxApi` für Feed-Status */
-  ingest?: { host?: string; mediamtxApi?: string };
+  /** Ingest-Server; nur mit enabled: true überwacht (Standard: VDO.Ninja, kein Ingest) */
+  ingest?: { enabled?: boolean; host?: string; mediamtxApi?: string };
   obs?: {
     /** Vorhandene OBS-Quellen/Szenen, die dauerhaft über den Feeds liegen sollen (z. B. ein Logo) */
     extraSources?: string[];

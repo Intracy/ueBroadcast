@@ -45,6 +45,8 @@ export interface ProductionSettings {
   description: string;
   simulationEnabled: boolean;
   simulationSpeed: number;
+  /** Ingest-Server (MediaMTX) benutzen; aus = Runner kommen per VDO.Ninja */
+  ingestEnabled: boolean;
   ingestHost: string;
   ingestApi: string;
   extraSources: string[];

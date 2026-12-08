@@ -111,6 +111,7 @@ export function productionSettingsView(c: ProductionConfig): ProductionSettings 
     description: c.description ?? '',
     simulationEnabled: c.simulation?.enabled ?? false,
     simulationSpeed: c.simulation?.speed ?? 6,
+    ingestEnabled: c.ingest?.enabled === true,
     ingestHost: c.ingest?.host ?? '',
     ingestApi: c.ingest?.mediamtxApi ?? '',
     extraSources: c.obs?.extraSources ?? [],
@@ -236,6 +237,8 @@ export function mergeProductionSettings(original: ProductionConfig, s: Productio
   else delete ingest.host;
   if (ingestApi) ingest.mediamtxApi = ingestApi;
   else delete ingest.mediamtxApi;
+  if (s.ingestEnabled) ingest.enabled = true;
+  else delete ingest.enabled;
   if (Object.keys(ingest).length) next.ingest = ingest;
   else delete next.ingest;
   next.obs = {

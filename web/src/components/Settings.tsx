@@ -241,15 +241,18 @@ function FeedsTab({ draft, savedIds, update, state, isSm64, word, relay, relayCo
       isSm64 ? 'r' : 'cam',
     );
     const ingestPath = defaultIngestPath(id);
-    const fromIngest = draft.ingestHost ? ingestAddresses(draft.ingestHost, ingestPath) : null;
+    const label = `${singular} ${draft.feeds.length + 1}`;
+    const fromIngest = draft.ingestEnabled && draft.ingestHost ? ingestAddresses(draft.ingestHost, ingestPath) : null;
+    // Standard: VDO.Ninja – Links für Bild + Spielton und Mikro gleich anlegen
+    const vdo = fromIngest ? null : vdoLinks(newStreamId(id), label);
     const feed: FeedSettings = {
       id,
-      label: `${singular} ${draft.feeds.length + 1}`,
-      sourceKind: fromIngest ? 'media' : 'none',
-      sourceUrl: fromIngest?.sourceUrl ?? '',
+      label,
+      sourceKind: fromIngest ? 'media' : 'browser',
+      sourceUrl: fromIngest?.sourceUrl ?? vdo!.gameView,
       previewUrl: fromIngest?.previewUrl ?? '',
       ingestPath: fromIngest ? ingestPath : '',
-      micUrl: '',
+      micUrl: vdo?.micView ?? '',
       meta: {},
     };
     setFeeds([...draft.feeds, feed]);
@@ -331,7 +334,8 @@ function FeedsTab({ draft, savedIds, update, state, isSm64, word, relay, relayCo
           allIds={draft.feeds.map((f) => f.id)}
           isSm64={isSm64}
           singular={singular}
-          ingestHost={draft.ingestHost}
+          ingestHost={draft.ingestEnabled ? draft.ingestHost : ''}
+          ingestEnabled={draft.ingestEnabled}
           relay={relay}
           relayCode={relayCodes[selected.id] ?? null}
           relayReady={relayReady}
@@ -360,6 +364,7 @@ interface FeedFormProps {
   isSm64: boolean;
   singular: string;
   ingestHost: string;
+  ingestEnabled: boolean;
   relay: { server: string; token: string };
   relayCode: string | null;
   relayReady: boolean;
@@ -378,6 +383,7 @@ function FeedForm({
   isSm64,
   singular,
   ingestHost,
+  ingestEnabled,
   relay,
   relayCode,
   relayReady,
@@ -553,8 +559,10 @@ function FeedForm({
         <div className="radio-row" role="radiogroup" aria-label="Signalquelle">
           {(
             [
-              ['media', 'Stream (SRT/RTMP über Ingest-Server)'],
-              ['browser', 'Browser-Link (z. B. VDO.Ninja)'],
+              ['browser', 'VDO.Ninja (Browser-Link)'],
+              ...(ingestEnabled || feed.sourceKind === 'media'
+                ? [['media', 'Stream (SRT/RTMP über Ingest-Server)'] as [SourceKind, string]]
+                : []),
               ['none', 'Noch kein Signal'],
             ] as Array<[SourceKind, string]>
           ).map(([kind, label]) => (
@@ -611,12 +619,12 @@ function FeedForm({
                 placeholder="https://vdo.ninja/?view=…_mic&novideo"
               />
               <small className="muted">
-                Eigene Quelle in OBS („ueB Mikro {feed.id}“) mit eigenem Regler. Die Regie öffnet es automatisch, wenn
-                der {singular} groß im Bild ist.
+                Eigene Quelle in OBS („ueB Mikro {feed.id}“) mit eigenem Regler. Die Regie öffnet es automatisch in
+                Einzel und Duell; in anderen Szenen per Knopf in der Multiview.
               </small>
             </label>
             <label className="field" htmlFor={fid('preview')}>
-              <span>Vorschau für die Multiview</span>
+              <span>Vorschau für die Multiview{feed.sourceKind === 'browser' ? ' (leer = Bild-Link)' : ''}</span>
               <input
                 id={fid('preview')}
                 value={feed.previewUrl}
@@ -624,27 +632,31 @@ function FeedForm({
                 placeholder="http://ingest.example.com:8889/runner01"
               />
             </label>
-            <label className="field" htmlFor={fid('path')}>
-              <span>Pfad im Ingest-Server</span>
-              <input
-                id={fid('path')}
-                value={feed.ingestPath}
-                onChange={(e) => onChange({ ingestPath: e.target.value })}
-                placeholder={defaultIngestPath(feed.id)}
-              />
-            </label>
+            {feed.sourceKind === 'media' && (
+              <label className="field" htmlFor={fid('path')}>
+                <span>Pfad im Ingest-Server</span>
+                <input
+                  id={fid('path')}
+                  value={feed.ingestPath}
+                  onChange={(e) => onChange({ ingestPath: e.target.value })}
+                  placeholder={defaultIngestPath(feed.id)}
+                />
+              </label>
+            )}
           </div>
         )}
-        <div className="row">
-          <button className="btn small" onClick={fillFromIngest} disabled={!ingestHost.trim()}>
-            Adressen vom Ingest-Server übernehmen
-          </button>
-          <span className="muted small">
-            {ingestHost.trim()
-              ? `Erzeugt die Adressen für ${ingestHost.trim()} (MediaMTX-Standardports).`
-              : 'Dafür im Reiter „Produktion“ den Ingest-Server eintragen.'}
-          </span>
-        </div>
+        {ingestEnabled && (
+          <div className="row">
+            <button className="btn small" onClick={fillFromIngest} disabled={!ingestHost.trim()}>
+              Adressen vom Ingest-Server übernehmen
+            </button>
+            <span className="muted small">
+              {ingestHost.trim()
+                ? `Erzeugt die Adressen für ${ingestHost.trim()} (MediaMTX-Standardports).`
+                : 'Dafür im Reiter „Produktion“ die Adresse des Ingest-Servers eintragen.'}
+            </span>
+          </div>
+        )}
       </fieldset>
 
       {(isSm64 || publishUrl || links) && (
@@ -844,34 +856,44 @@ function ProductionTab({
 
       <fieldset>
         <legend>Ingest-Server (MediaMTX)</legend>
-        <label className="field" htmlFor="prod-ingest-host">
-          <span>Adresse des Servers</span>
-          <input
-            id="prod-ingest-host"
-            value={draft.ingestHost}
-            onChange={(e) => update({ ingestHost: e.target.value })}
-            placeholder="ingest.example.com"
-          />
-          <small className="muted">
-            Daraus erzeugt ueBroadcast die Stream- und Vorschau-Adressen der {isSm64 ? 'Runner' : 'Feeds'}.
-          </small>
-        </label>
-        <label className="field" htmlFor="prod-ingest-api">
-          <span>MediaMTX-API für Signalstatus und Bitrate</span>
-          <input
-            id="prod-ingest-api"
-            value={draft.ingestApi}
-            onChange={(e) => update({ ingestApi: e.target.value })}
-            placeholder="http://ingest.example.com:9997"
-          />
-        </label>
-        <button
-          className="btn small"
-          disabled={!draft.ingestHost.trim()}
-          onClick={() => update({ ingestApi: ingestAddresses(draft.ingestHost, '').apiUrl })}
-        >
-          API-Adresse aus Server ableiten
-        </button>
+        <Toggle
+          checked={draft.ingestEnabled}
+          onChange={(v) => update({ ingestEnabled: v })}
+          label="Ingest-Server verwenden"
+          hint="Aus: Die Runner kommen per VDO.Ninja, es gibt keine Meldungen zum Ingest-Server. An: Streams per SRT/RTMP über MediaMTX, mit Signalstatus und Bitrate."
+        />
+        {draft.ingestEnabled && (
+          <>
+            <label className="field" htmlFor="prod-ingest-host">
+              <span>Adresse des Servers</span>
+              <input
+                id="prod-ingest-host"
+                value={draft.ingestHost}
+                onChange={(e) => update({ ingestHost: e.target.value })}
+                placeholder="ingest.example.com"
+              />
+              <small className="muted">
+                Daraus erzeugt ueBroadcast die Stream- und Vorschau-Adressen der {isSm64 ? 'Runner' : 'Feeds'}.
+              </small>
+            </label>
+            <label className="field" htmlFor="prod-ingest-api">
+              <span>MediaMTX-API für Signalstatus und Bitrate</span>
+              <input
+                id="prod-ingest-api"
+                value={draft.ingestApi}
+                onChange={(e) => update({ ingestApi: e.target.value })}
+                placeholder="http://ingest.example.com:9997"
+              />
+            </label>
+            <button
+              className="btn small"
+              disabled={!draft.ingestHost.trim()}
+              onClick={() => update({ ingestApi: ingestAddresses(draft.ingestHost, '').apiUrl })}
+            >
+              API-Adresse aus Server ableiten
+            </button>
+          </>
+        )}
       </fieldset>
 
       <fieldset>

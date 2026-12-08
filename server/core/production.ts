@@ -132,7 +132,9 @@ export class Production extends EventEmitter {
       this.preview.host = { mode: 'off', corner: config.commentary.corner ?? 'br' };
     }
     this.program = structuredClone(this.preview);
-    if (config.ingest?.mediamtxApi) this.monitor = new MediaMtxMonitor(config.ingest.mediamtxApi, config.feeds);
+    // Ingest-Server nur, wenn er in den Einstellungen eingeschaltet ist (Standard: VDO.Ninja)
+    if (config.ingest?.enabled && config.ingest.mediamtxApi)
+      this.monitor = new MediaMtxMonitor(config.ingest.mediamtxApi, config.feeds);
 
     const speed = config.simulation?.speed ?? 6;
     this.format = def.create(config, {

@@ -68,6 +68,20 @@ describe('Einstellungen: Produktion', () => {
     expect(next.formatConfig).toEqual({ scoring: 'totalStars', category: '70', splits: [{ name: 'A', stars: 70 }] });
   });
 
+  it('lässt den Ingest-Server aus, bis er eingeschaltet wird', () => {
+    const cfg = {
+      ...baseConfig,
+      ingest: { host: 'ingest.example.com', mediamtxApi: 'http://ingest.example.com:9997' },
+    };
+    const view = productionSettingsView(cfg);
+    expect(view.ingestEnabled).toBe(false);
+    expect(mergeProductionSettings(cfg, view).ingest?.enabled).toBeUndefined();
+    expect(mergeProductionSettings(cfg, { ...view, ingestEnabled: true }).ingest).toMatchObject({
+      enabled: true,
+      host: 'ingest.example.com',
+    });
+  });
+
   it('lehnt unvollständige oder doppelte Einträge mit verständlicher Meldung ab', () => {
     const view = productionSettingsView(baseConfig);
     view.feeds[1] = { ...view.feeds[1], label: '' };
