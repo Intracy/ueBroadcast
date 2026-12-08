@@ -57,3 +57,29 @@ describe('Tabellen-Grafiken in der Produktion', () => {
     expect(p.getState().log.at(-1)?.text).toBe('Mini-Tabelle eingeblendet');
   });
 });
+
+describe('Event-Statistik zurücksetzen', () => {
+  it('setzt Läufe, Resets, Sterne und Bestzeiten auf null, PBs bleiben', async () => {
+    const p = new Production(
+      {
+        id: 'r',
+        name: 'R',
+        format: 'sm64-marathon',
+        feeds: [{ id: 'r01', label: 'Dävid', meta: { pbMs: 3_500_000 } }],
+        simulation: { enabled: false },
+      },
+      sm64Format,
+      { obs: new ObsController(null), twitch: new TwitchClient(null), publicUrl: 'http://x', persist: false },
+    );
+    p.ingest('r01', { phase: 'Running', splitIndex: 0, currentMs: 0 });
+    p.ingest('r01', { phase: 'Ended', splitIndex: 16, currentMs: 3_600_000, finalMs: 3_600_000 });
+    const runner = () =>
+      (p.getState().formatState as { runners: Array<Record<string, unknown>> }).runners.find(
+        (r) => r.feedId === 'r01',
+      )!;
+    expect(runner().finishedRuns).toBe(1);
+    await p.handleAction('format.stats.reset', {});
+    expect(runner()).toMatchObject({ finishedRuns: 0, resets: 0, bestEventMs: null, pbMs: 3_500_000 });
+    expect(p.getLog().at(-1)?.text).toContain('Event-Statistik zurückgesetzt');
+  });
+});

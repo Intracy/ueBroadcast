@@ -57,7 +57,10 @@ export function backdropSpots(
 ): BackdropSpots {
   if (!layout || layout.slots.length === 0 || hostOf(comp).mode === 'full') return { logo: null, partner: null };
   // Event-Logo groß und mittig in der größten Lücke, Veranstalter-Logo klein und möglichst unten rechts
-  const logo = branding.logo ? logoSpot(covered) : null;
+  // Etwas kleiner, mit mehr Luft zum Rand, und mittig in der freien Fläche
+  const logo = branding.logo
+    ? logoSpot(covered, { padding: 0.2, maxWidth: 520, minWidth: 180, centerInArea: true })
+    : null;
   const gap = 32;
   const around = logo
     ? [{ x: logo.x - gap / 1920, y: logo.y - gap / 1080, w: logo.w + (2 * gap) / 1920, h: logo.h + (2 * gap) / 1080 }]

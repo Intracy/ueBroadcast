@@ -408,14 +408,13 @@ body {
 }
 
 .ov-slate-logo {
-  width: 960px;
+  width: 860px;
   max-width: 100%;
-  filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.6));
-  animation: ev-float 7s ease-in-out infinite;
+  aspect-ratio: 1400 / 620;
 }
 
 .with-board .ov-slate-logo {
-  width: 860px;
+  width: 760px;
 }
 
 .with-board .ov-slate-pause {

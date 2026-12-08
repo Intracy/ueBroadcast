@@ -73,7 +73,14 @@
 
 .ev-deco {
   position: absolute;
-  transform: translate(-50%, -50%);
+  translate: -50% -50%;
+  animation: ev-drift 13s ease-in-out infinite;
+}
+
+.ev-deco img {
+  display: block;
+  width: 100%;
+  height: 100%;
   opacity: 0.85;
   animation: ev-twinkle 5s ease-in-out infinite;
 }
@@ -84,8 +91,58 @@
   object-fit: contain;
 }
 
-.ev-logo {
+/* ---------- Logo mit CRT-Idle-Animation (nur Hintergrund) ---------- */
+
+.crt-logo {
+  position: relative;
+  animation: crt-float 9s ease-in-out infinite;
+}
+
+.crt-logo.ev-logo {
+  position: absolute;
+}
+
+.crt-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
   filter: drop-shadow(0 12px 30px rgba(0, 0, 0, 0.55));
+  animation: crt-glitch 7s steps(1, end) infinite;
+}
+
+/* Scanlines und ein langsam wandernder Lichtstreifen – nur auf dem Logo (Maske = Logo) */
+.crt-logo::before,
+.crt-logo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  -webkit-mask: var(--logo) center / contain no-repeat;
+  mask: var(--logo) center / contain no-repeat;
+}
+
+.crt-logo::before {
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.32) 0 2px, transparent 2px 5px);
+  animation: crt-flicker 0.16s steps(2, end) infinite;
+}
+
+.crt-logo::after {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    transparent 42%,
+    rgba(255, 255, 255, 0.22) 50%,
+    transparent 58%,
+    transparent 100%
+  );
+  background-size: 100% 300%;
+  mix-blend-mode: screen;
+  animation: crt-roll 5.5s linear infinite;
+}
+
+.ev-partner {
+  opacity: 0.85;
 }
 
 .ev-partner {
@@ -622,11 +679,11 @@
   0%,
   100% {
     opacity: 0.85;
-    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+    transform: scale(1) rotate(0deg);
   }
   50% {
     opacity: 0.45;
-    transform: translate(-50%, -50%) scale(0.86) rotate(8deg);
+    transform: scale(0.86) rotate(8deg);
   }
 }
 
@@ -637,5 +694,80 @@
   }
   50% {
     transform: translateY(-8px);
+  }
+}
+
+@keyframes ev-drift {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate(var(--fx, 12px), var(--fy, -18px)) rotate(10deg);
+  }
+}
+
+@keyframes crt-float {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-8px) scale(1.015);
+  }
+}
+
+@keyframes crt-flicker {
+  0% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes crt-roll {
+  from {
+    background-position: 0 100%;
+  }
+  to {
+    background-position: 0 0%;
+  }
+}
+
+/* Meist ruhig, ab und zu ein kurzes Röhren-Zucken mit Farbversatz */
+@keyframes crt-glitch {
+  0%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+  46% {
+    opacity: 1;
+    transform: none;
+    filter: drop-shadow(0 12px 30px rgba(0, 0, 0, 0.55));
+  }
+  46.6% {
+    opacity: 0.9;
+    transform: translateX(3px) skewX(-2deg);
+    filter: drop-shadow(3px 0 0 rgba(255, 40, 120, 0.6)) drop-shadow(-3px 0 0 rgba(40, 210, 255, 0.6)) brightness(1.15);
+  }
+  47.2% {
+    opacity: 1;
+    transform: translateX(-2px);
+    filter: drop-shadow(-2px 0 0 rgba(255, 40, 120, 0.5)) drop-shadow(2px 0 0 rgba(40, 210, 255, 0.5));
+  }
+  47.8% {
+    transform: none;
+    filter: drop-shadow(0 12px 30px rgba(0, 0, 0, 0.55));
+  }
+  78% {
+    opacity: 1;
+  }
+  78.5% {
+    opacity: 0.82;
+  }
+  79% {
+    opacity: 1;
   }
 }

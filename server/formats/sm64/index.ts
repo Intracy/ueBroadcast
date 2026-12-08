@@ -122,6 +122,10 @@ export const sm64Format: FormatDefinition = {
             ctx.log('sm64', `PB von ${r.name} gesetzt`);
             return;
           }
+          case 'stats.reset':
+            engine.resetStats();
+            ctx.log('sm64', 'Event-Statistik zurückgesetzt (Läufe, Resets, Sterne, Bestzeiten)');
+            return;
           default:
             throw new ActionError(`Unbekannte SM64-Aktion "${action}"`);
         }

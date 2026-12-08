@@ -5,7 +5,7 @@ import { useNow, useStore } from '../api';
 import { formatUi } from '../formats';
 import { HOST_FEED_ID, TICKER_RESERVE, boardBand, hostOf, hostRect } from '../../../shared/host';
 import { BoardFull, BoardLower, BoardStrip } from './Boards';
-import { Backdrop } from './EventBackdrop';
+import { Backdrop, CrtLogo } from './EventBackdrop';
 import { backdropSpots, coveredAreas, miniBoardRect } from './backdrop';
 import { withAvatars } from '../formats/board';
 import { Avatar } from '../components/Avatar';
@@ -104,7 +104,7 @@ function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: num
             <div className={`ov-slate-inner ${Board ? 'with-board' : ''}`}>
               <div className="ov-slate-main">
                 {prod.branding.logo ? (
-                  <img className="ov-slate-logo" src={prod.branding.logo} alt={prod.name} />
+                  <CrtLogo className="ov-slate-logo" src={prod.branding.logo} />
                 ) : (
                   <div className="ov-slate-title">{prod.name}</div>
                 )}

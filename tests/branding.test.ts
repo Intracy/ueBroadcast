@@ -30,6 +30,14 @@ describe('logoSpot', () => {
     expect((spot.w * 1920) / (spot.h * 1080)).toBeCloseTo(2, 3);
   });
 
+  it('setzt das Logo auf Wunsch mittig in die freie Fläche', () => {
+    // Duell: frei sind ein Streifen oben (0–0,2) und unten (0,7–1); das Logo steht mittig im unteren
+    const spot = logoSpot(layout('duo').slots, { centerInArea: true, padding: 0.2 })!;
+    expect(spot.x + spot.w / 2).toBeCloseTo(0.5, 2);
+    const cy = spot.y + spot.h / 2;
+    expect(Math.abs(cy - 0.85) < 0.02 || Math.abs(cy - 0.1) < 0.02).toBe(true);
+  });
+
   it('rückt zur bevorzugten Lage', () => {
     const right = logoSpot([], { prefer: { x: 0.95, y: 0.95 }, preferWeight: 300, maxWidth: 200 })!;
     expect(right.x + right.w).toBeGreaterThan(0.85);

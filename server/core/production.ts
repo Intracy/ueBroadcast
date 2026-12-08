@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import type { HostPlacement, Rect } from '../../shared/host';
 import { HOST_FEED_ID, TICKER_RESERVE, compositionHostRect, hostOf } from '../../shared/host';
@@ -546,8 +546,14 @@ export class Production extends EventEmitter {
       return v;
     };
 
+    if (action === 'format.stats.reset') {
+      // Vorher sichern – falls doch etwas gebraucht wird
+      const backup = this.backupData();
+      if (backup) this.addLog('system', `Sicherung vor dem Zurücksetzen: ${backup}`);
+    }
     if (action.startsWith('format.')) {
       this.format.handleAction(action.slice('format.'.length), payload);
+      this.saveNow();
       this.changed();
       return;
     }
@@ -740,6 +746,21 @@ export class Production extends EventEmitter {
       this.saveTimer = null;
       this.saveNow();
     }, 2000);
+  }
+
+  /** Kopie der Event-Daten unter data/backups/; liefert den Dateinamen oder null. */
+  private backupData(): string | null {
+    if (this.deps.persist === false || !existsSync(this.dataFile)) return null;
+    try {
+      const stamp = new Date(this.now()).toISOString().replace(/[:T]/g, '-').slice(0, 19);
+      const name = `${this.config.id}${this.simulation ? '.simulation' : ''}-${stamp}.json`;
+      mkdirSync(join(DATA_DIR, 'backups'), { recursive: true });
+      copyFileSync(this.dataFile, join(DATA_DIR, 'backups', name));
+      return `data/backups/${name}`;
+    } catch (err) {
+      console.error('Sicherung fehlgeschlagen:', err);
+      return null;
+    }
   }
 
   saveNow(): void {

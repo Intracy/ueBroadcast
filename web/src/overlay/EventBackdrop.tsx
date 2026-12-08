@@ -29,6 +29,15 @@ const DECO: Array<{ x: number; y: number; size: number; color: StarColor; delay:
   { x: 0.965, y: 0.8, size: 54, color: 'pink', delay: 0.4 },
   { x: 0.2, y: 0.93, size: 34, color: 'orange', delay: 2.9 },
   { x: 0.8, y: 0.94, size: 36, color: 'yellow', delay: 1.4 },
+  // kleine Sterne dazwischen
+  { x: 0.13, y: 0.22, size: 22, color: 'yellow', delay: 3.3 },
+  { x: 0.27, y: 0.6, size: 20, color: 'pink', delay: 1.9 },
+  { x: 0.45, y: 0.84, size: 24, color: 'purple', delay: 0.6 },
+  { x: 0.72, y: 0.38, size: 20, color: 'orange', delay: 2.6 },
+  { x: 0.87, y: 0.12, size: 26, color: 'yellow', delay: 1.2 },
+  { x: 0.9, y: 0.62, size: 22, color: 'purple', delay: 3.8 },
+  { x: 0.06, y: 0.5, size: 24, color: 'orange', delay: 2.2 },
+  { x: 0.56, y: 0.48, size: 18, color: 'pink', delay: 4.1 },
 ];
 
 const rectStyle = (r: Rect): CSSProperties => ({
@@ -57,28 +66,47 @@ export function Backdrop({
     <div className="ev-bg">
       {stars &&
         DECO.map((s, i) => (
-          <img
+          // Außen: langsames Schweben im Loop, innen: Funkeln
+          <span
             key={i}
             className="ev-deco"
-            src={starUrl(s.color)}
-            alt=""
-            style={{
-              left: `${s.x * 100}%`,
-              top: `${s.y * 100}%`,
-              width: s.size,
-              height: s.size,
-              animationDelay: `${s.delay}s`,
-            }}
-          />
+            style={
+              {
+                left: `${s.x * 100}%`,
+                top: `${s.y * 100}%`,
+                width: s.size,
+                height: s.size,
+                animationDuration: `${11 + (i % 5) * 2.3}s`,
+                animationDelay: `${-s.delay * 3}s`,
+                '--fx': `${(i % 2 ? 1 : -1) * (10 + (i % 3) * 6)}px`,
+                '--fy': `${-14 - (i % 4) * 5}px`,
+              } as CSSProperties
+            }
+          >
+            <img src={starUrl(s.color)} alt="" style={{ animationDelay: `${s.delay}s` }} />
+          </span>
         ))}
       {spots?.logo && branding.logo && (
-        <img className="ev-logo" src={branding.logo} alt="" style={rectStyle(spots.logo)} />
+        <CrtLogo src={branding.logo} className="ev-logo" style={rectStyle(spots.logo)} />
       )}
       {spots?.partner && branding.partnerLogo && (
         <img className="ev-partner" src={branding.partnerLogo} alt="" style={rectStyle(spots.partner)} />
       )}
       {children}
       <div className="ev-scan" aria-hidden />
+    </div>
+  );
+}
+
+/**
+ * Event-Logo im Hintergrund mit Idle-Animation: leichtes Schweben, Scanlines, ein wandernder Lichtstreifen
+ * und ab und zu ein kurzes Röhren-Flackern mit Farbversatz – wie auf einem alten CRT-Fernseher.
+ * In Tabellen bleibt das Logo statisch (dort ein normales <img>).
+ */
+export function CrtLogo({ src, className, style }: { src: string; className?: string; style?: CSSProperties }) {
+  return (
+    <div className={`crt-logo ${className ?? ''}`} style={{ ...style, '--logo': `url("${src}")` } as CSSProperties}>
+      <img src={src} alt="" draggable={false} />
     </div>
   );
 }

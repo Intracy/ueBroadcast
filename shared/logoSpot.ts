@@ -22,6 +22,8 @@ export interface LogoSpotOptions {
   prefer?: { x: number; y: number };
   /** Wie stark die bevorzugte Lage zählt (Pixel Logobreite je Bildbreite Abstand) */
   preferWeight?: number;
+  /** Logo mittig in die gefundene freie Fläche setzen (statt zur bevorzugten Lage zu rücken) */
+  centerInArea?: boolean;
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -73,12 +75,14 @@ export function logoSpot(blocked: Rect[], opts: LogoSpotOptions = {}): Rect | nu
           // Innerhalb der Fläche zur bevorzugten Lage hin rücken (Mitte, wenn sie mittig liegt)
           const slackX = areaW - fitW - 2 * pad;
           const slackY = areaH - fitH - 2 * pad;
-          const ax =
-            left * CELL + pad + slackX * clamp01((prefer.x * W - left * CELL - pad - fitW / 2) / Math.max(1, slackX));
-          const ay =
-            (y + 1 - minH) * CELL +
-            pad +
-            slackY * clamp01((prefer.y * H - (y + 1 - minH) * CELL - pad - fitH / 2) / Math.max(1, slackY));
+          const ax = opts.centerInArea
+            ? left * CELL + (areaW - fitW) / 2
+            : left * CELL + pad + slackX * clamp01((prefer.x * W - left * CELL - pad - fitW / 2) / Math.max(1, slackX));
+          const ay = opts.centerInArea
+            ? (y + 1 - minH) * CELL + (areaH - fitH) / 2
+            : (y + 1 - minH) * CELL +
+              pad +
+              slackY * clamp01((prefer.y * H - (y + 1 - minH) * CELL - pad - fitH / 2) / Math.max(1, slackY));
           best = { w: score, rect: { x: ax / W, y: ay / H, w: fitW / W, h: fitH / H } };
         }
       }

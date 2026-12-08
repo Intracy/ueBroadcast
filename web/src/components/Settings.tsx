@@ -13,6 +13,7 @@ import { newStreamId, runnerPackage, streamIdOf, vdoLinks } from '../../../share
 import { formatDuration, parseDuration } from '../../../shared/format';
 import { apiRequest, pushToast, send, useStore } from '../api';
 import { Avatar } from './Avatar';
+import { Dialog } from './Dialog';
 import { Toggle } from './bits';
 import { Icon, type IconName } from '../theme/Icon';
 
@@ -958,7 +959,44 @@ function ProductionTab({
           </button>
         </fieldset>
       )}
+      {isSm64 && <ResetStatsFieldset />}
     </div>
+  );
+}
+
+/** Testläufe vor dem Event wegräumen: Event-Statistik aller Runner auf null (mit Sicherung). */
+function ResetStatsFieldset() {
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <fieldset>
+      <legend>Event-Statistik</legend>
+      <p className="muted small">
+        Setzt bei allen Runnern abgeschlossene Läufe, Resets, „Sterne gesamt“ und die Event-Bestzeiten auf null – zum
+        Beispiel nach Testläufen vor dem Event. PBs, Links und Relay-Codes bleiben, laufende Runs auch. Vorher wird eine
+        Sicherung unter data/backups angelegt.
+      </p>
+      <div className="danger-zone">
+        <button className="btn danger small" onClick={() => setConfirm(true)}>
+          <Icon name="delete" size={18} />
+          Event-Statistik zurücksetzen
+        </button>
+      </div>
+      <Dialog
+        open={confirm}
+        icon="warning"
+        tone="danger"
+        headline="Event-Statistik zurücksetzen?"
+        confirmLabel="Zurücksetzen"
+        onConfirm={() => {
+          send('format.stats.reset');
+          pushToast('ok', 'Event-Statistik zurückgesetzt');
+        }}
+        onClose={() => setConfirm(false)}
+      >
+        Läufe, Resets, Sterne gesamt und Event-Bestzeiten aller Runner werden auf null gesetzt. Tabelle und Overlays
+        zeigen danach den Stand von vor dem Event.
+      </Dialog>
+    </fieldset>
   );
 }
 

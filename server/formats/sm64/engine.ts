@@ -80,6 +80,20 @@ export class Sm64Engine {
     }));
   }
 
+  /** Event-Statistik auf null: Läufe, Resets, Sterne gesamt, Bestzeiten. PBs und laufende Runs bleiben. */
+  resetStats(): void {
+    for (const r of this.runners) {
+      r.bestEventMs = null;
+      r.bestTodayMs = null;
+      r.finishedRuns = 0;
+      r.finishedToday = 0;
+      r.resets = 0;
+      r.totalStars = 0;
+      r.lastFinishMs = null;
+      r.lastFinishAt = null;
+    }
+  }
+
   runner(feedId: string): Sm64Runner {
     const r = this.runners.find((x) => x.feedId === feedId);
     if (!r) throw new ActionError(`Unbekannter Runner "${feedId}"`);
