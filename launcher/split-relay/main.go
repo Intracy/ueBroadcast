@@ -273,8 +273,25 @@ func run(endpoint, lsAddr, store string) {
 			if key != lastKey || time.Since(lastSent) > 5*time.Second {
 				switch err := post(client, endpoint, s); {
 				case errors.Is(err, errCode):
-					_ = ls.conn.Close()
-					fail("Die Regie kennt diesen Code nicht (mehr). Bitte neuen Relay-Code holen und das Programm mit --reset starten.", store)
+					// Code ungültig (z. B. von der Regie erneuert): direkt nach dem neuen fragen
+					fmt.Println()
+					fmt.Println("Die Regie kennt diesen Code nicht (mehr). Bitte den neuen Relay-Code von der Regie holen.")
+					_ = os.Remove(store)
+					for {
+						code := askCode()
+						u, _, err := checkCode(code)
+						if err != nil {
+							fmt.Printf("Der Code passt nicht: %v\n", err)
+							continue
+						}
+						endpoint = u.String()
+						if err := os.MkdirAll(filepath.Dir(store), 0o700); err == nil {
+							_ = os.WriteFile(store, []byte(code), 0o600)
+						}
+						break
+					}
+					lastKey = ""
+					continue
 				case err != nil:
 					note("Regie nicht erreichbar – Daten werden nachgereicht (" + shorten(err.Error()) + ")")
 				default:
