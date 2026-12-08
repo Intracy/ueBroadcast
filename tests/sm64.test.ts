@@ -45,6 +45,7 @@ const feed = (id: string, extra: Partial<FeedState> = {}): FeedState => ({
   onProgram: false,
   inPreview: false,
   lastProgramAt: null,
+  mic: null,
   ...extra,
 });
 
@@ -216,6 +217,12 @@ describe('Tabelle', () => {
     expect(engine.leaderboard().map((r) => r.feedId)).toEqual(['r2', 'r1']);
     engine.applySnapshot('r1', { phase: 'Ended', splitIndex: 17, currentMs: 3_100_000, finalMs: 3_100_000 }, 'relay');
     expect(engine.leaderboard().map((r) => r.feedId)).toEqual(['r1', 'r2']);
+  });
+
+  it('übernimmt den eigenen Split-Namen des Runners aus LiveSplit', () => {
+    const { engine } = setup();
+    engine.applySnapshot('r1', { phase: 'Running', splitIndex: 3, currentMs: 400_000, splitName: 'BBH 19 ★' }, 'relay');
+    expect(engine.runners.find((r) => r.feedId === 'r1')!.splitName).toBe('BBH 19 ★');
   });
 
   it('zeigt bei „Beste Zeit“ nur Zeiten – ohne fertigen Run einen Strich statt Sternen', () => {

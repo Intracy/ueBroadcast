@@ -7,6 +7,10 @@ export interface AppSettingsView {
   publicUrl: string;
   relayToken: string;
   port: number;
+  /** Port für Split-Daten der Runner (0 = aus) */
+  relayPort: number;
+  /** Öffentliche Adresse des Relay-Ports */
+  relayUrl: string;
 }
 
 export interface AppSettingsPatch {
@@ -15,6 +19,7 @@ export interface AppSettingsPatch {
   obsPassword?: string;
   publicUrl?: string;
   relayToken?: string;
+  relayUrl?: string;
 }
 
 export type SourceKind = 'none' | 'media' | 'browser';
@@ -27,6 +32,8 @@ export interface FeedSettings {
   sourceUrl: string;
   previewUrl: string;
   ingestPath: string;
+  /** Getrenntes Mikrofon (Browser-Link, nur Ton); leer = keins */
+  micUrl: string;
   /** Zusatzangaben: twitch, discord, platform, notes, pbMs … */
   meta: Record<string, unknown>;
 }
@@ -59,6 +66,8 @@ export interface ProductionSettings {
 export interface SettingsResponse {
   app: AppSettingsView;
   production: ProductionSettings | null;
+  /** Persönliche Relay-Codes je Feed (nur wenn eine Relay-Adresse eingetragen ist) */
+  relayCodes: Record<string, string>;
 }
 
 export const FEED_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,31}$/;

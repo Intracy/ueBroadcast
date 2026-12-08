@@ -10,11 +10,17 @@ export const OVERLAY_INPUT = 'ueB Overlay';
 /** Event-Hintergrund mit Logo, ganz unten in den Programm-Szenen */
 export const BACKGROUND_INPUT = 'ueB Hintergrund';
 export const feedInputName = (feedId: string) => `ueB Feed ${feedId}`;
+/** Mikrofon eines Runners (VDO.Ninja, nur Ton) */
+export const micInputName = (feedId: string) => `ueB Mikro ${feedId}`;
+/** Szene mit allen Runner-Mikros; liegt außerhalb des Bildes in beiden Programm-Szenen */
+export const MIC_SCENE = 'ueB Mikros';
 
 export interface ObsFeedSpec {
   id: string;
   label: string;
   source?: { kind: 'media' | 'browser'; url: string };
+  /** Mikrofon-Link (Browserquelle, nur Ton) */
+  micUrl?: string;
 }
 
 export interface ObsSetupSpec {
@@ -209,6 +215,20 @@ export class ObsController extends EventEmitter {
         changed.push(inputName);
       } catch {
         // Quelle (noch) nicht vorhanden – legt „OBS einrichten“ an
+      }
+    }
+    for (const feed of this.spec.feeds) {
+      if (!feed.micUrl) continue;
+      const inputName = micInputName(feed.id);
+      try {
+        const { inputSettings } = await this.call<{ inputSettings: Record<string, unknown> }>('GetInputSettings', {
+          inputName,
+        });
+        if (inputSettings.url === feed.micUrl) continue;
+        await this.call('SetInputSettings', { inputName, inputSettings: { url: feed.micUrl } });
+        changed.push(inputName);
+      } catch {
+        // Mikro (noch) nicht angelegt
       }
     }
     return changed;
@@ -415,6 +435,39 @@ export class ObsController extends EventEmitter {
       await ensureInScenes(BACKGROUND_INPUT, true);
     }
 
+    // Runner-Mikros: eigene Szene mit je einer Browserquelle (nur Ton), in beiden Programm-Szenen
+    // außerhalb des Bildes eingebettet – so laufen sie immer mit und werden nur stumm/laut geschaltet
+    const micFeeds = this.spec.feeds.filter((f) => f.micUrl);
+    if (micFeeds.length) {
+      if (!scenes.has(MIC_SCENE)) {
+        await this.call('CreateScene', { sceneName: MIC_SCENE });
+        scenes.add(MIC_SCENE);
+        notes.push(`Szene „${MIC_SCENE}“ angelegt`);
+      }
+      for (const feed of micFeeds) {
+        const name = micInputName(feed.id);
+        const settings = { url: feed.micUrl, width: 320, height: 180, reroute_audio: true };
+        if (inputNames.has(name)) {
+          await this.call('SetInputSettings', { inputName: name, inputSettings: { url: feed.micUrl } }).catch(
+            () => undefined,
+          );
+          continue;
+        }
+        await this.call('CreateInput', {
+          sceneName: MIC_SCENE,
+          inputName: name,
+          inputKind: 'browser_source',
+          inputSettings: settings,
+          sceneItemEnabled: true,
+        });
+        // zu, bis die Regie es öffnet
+        await this.call('SetInputMute', { inputName: name, inputMuted: true });
+        inputNames.add(name);
+        notes.push(`Mikro „${name}“ angelegt`);
+      }
+      await ensureInScenes(MIC_SCENE, true);
+    }
+
     // Reihenfolge: Feeds unten, darüber das Kommentar-Bild, ganz oben das Overlay
     for (const scene of [SCENE_A, SCENE_B]) {
       const list = async () =>
@@ -465,6 +518,20 @@ export class ObsController extends EventEmitter {
           sceneItemEnabled: true,
         });
         sceneItems = await list();
+      }
+      const mics = sceneItems.find((i) => i.sourceName === MIC_SCENE);
+      if (mics) {
+        // Nur Ton: rechts außerhalb der Leinwand, aber aktiv
+        await this.call('SetSceneItemTransform', {
+          sceneName: scene,
+          sceneItemId: mics.sceneItemId,
+          sceneItemTransform: { positionX: this.canvas.width + 200, positionY: 0, alignment: 5, scaleX: 1, scaleY: 1 },
+        });
+        await this.call('SetSceneItemEnabled', {
+          sceneName: scene,
+          sceneItemId: mics.sceneItemId,
+          sceneItemEnabled: true,
+        });
       }
       const overlay = sceneItems.find((i) => i.sourceName === OVERLAY_INPUT);
       if (overlay) {
@@ -601,6 +668,20 @@ export class ObsController extends EventEmitter {
       .map((f) => ({
         requestType: 'SetInputMute',
         requestData: { inputName: feedInputName(f.id), inputMuted: !audibleFeedIds.has(f.id) },
+      }));
+    await this.batch(requests);
+  }
+
+  /** Runner-Mikros: nur die angegebenen sind offen, alle anderen stumm. */
+  async setMics(openFeedIds: Set<string>): Promise<void> {
+    if (!this.active || !this.spec) return;
+    const { inputs } = await this.call<{ inputs: Array<{ inputName: string }> }>('GetInputList');
+    const existing = new Set(inputs.map((i) => i.inputName));
+    const requests: Req[] = this.spec.feeds
+      .filter((f) => f.micUrl && existing.has(micInputName(f.id)))
+      .map((f) => ({
+        requestType: 'SetInputMute',
+        requestData: { inputName: micInputName(f.id), inputMuted: !openFeedIds.has(f.id) },
       }));
     await this.batch(requests);
   }

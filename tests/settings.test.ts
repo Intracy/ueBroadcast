@@ -34,6 +34,8 @@ const appCfg: AppConfig = {
   obsUrl: null,
   obsPassword: undefined,
   relayToken: null,
+  relayPort: 0,
+  relayUrl: '',
   twitch: null,
 };
 
@@ -47,6 +49,7 @@ describe('Einstellungen: Produktion', () => {
       label: 'Neu',
       sourceKind: 'browser',
       sourceUrl: 'https://vdo.ninja/?view=neu',
+      micUrl: 'https://vdo.ninja/?view=neu_mic&novideo',
       previewUrl: '',
       ingestPath: '',
       meta: { twitch: 'neu_tv', pbMs: 3_100_000, unbekannt: 'weg' },
@@ -59,6 +62,7 @@ describe('Einstellungen: Produktion', () => {
       id: 'r03',
       label: 'Neu',
       source: { kind: 'browser', url: 'https://vdo.ninja/?view=neu' },
+      mic: { url: 'https://vdo.ninja/?view=neu_mic&novideo' },
       meta: { twitch: 'neu_tv', pbMs: 3_100_000 },
     });
     expect(next.formatConfig).toEqual({ scoring: 'totalStars', category: '70', splits: [{ name: 'A', stars: 70 }] });

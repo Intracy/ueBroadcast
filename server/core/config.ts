@@ -50,6 +50,10 @@ export interface AppConfig {
   obsUrl: string | null;
   obsPassword: string | undefined;
   relayToken: string | null;
+  /** Port nur für Split-Daten der Runner (0 = aus) */
+  relayPort: number;
+  /** Öffentliche Adresse dieses Ports, z. B. die Tailscale-Funnel-Adresse (leer = nicht eingerichtet) */
+  relayUrl: string;
   twitch: { clientId: string; accessToken: string; broadcasterId: string } | null;
 }
 
@@ -71,6 +75,8 @@ export function readAppConfig(): AppConfig {
     obsUrl: env.OBS_URL || null,
     obsPassword: env.OBS_PASSWORD || undefined,
     relayToken: env.UEB_RELAY_TOKEN || null,
+    relayPort: env.UEB_RELAY_PORT !== undefined && env.UEB_RELAY_PORT !== '' ? Number(env.UEB_RELAY_PORT) : port + 1,
+    relayUrl: (env.UEB_RELAY_URL || '').replace(/\/$/, ''),
     twitch,
   };
 }
@@ -83,6 +89,8 @@ export interface FeedConfig {
   source?: { kind: 'media' | 'browser'; url: string };
   /** WebRTC-Vorschau für die Multiview (z. B. http://ingest:8889/runner01) */
   previewUrl?: string;
+  /** Getrenntes Mikrofon des Runners als Browser-Link (VDO.Ninja-View-Link, nur Ton) */
+  mic?: { url: string };
   /** Pfadname im Ingest-Server (MediaMTX), für den Verbindungsstatus */
   ingestPath?: string;
   /** Format-spezifische Zusatzdaten, z. B. { "pbMs": 3120000 } */
@@ -131,6 +139,11 @@ export function validateProductionConfig(raw: unknown, source: string): Producti
       throw new ConfigError(`${source}: feeds[${i}] braucht "id" und "label"`);
     }
     if (ids.has(feed.id)) throw new ConfigError(`${source}: Feed-ID "${feed.id}" doppelt`);
+    if (feed.mic !== undefined) {
+      const mic = feed.mic as Record<string, unknown> | null;
+      if (!mic || typeof mic !== 'object' || typeof mic.url !== 'string')
+        throw new ConfigError(`${source}: feeds[${i}].mic braucht "url"`);
+    }
     ids.add(feed.id);
   }
   if (c.layouts !== undefined) {

@@ -84,7 +84,10 @@ UEB_PRODUCTION=sm64-marathon
 # OBS auf dem Regie-Rechner – oder in der Regie unter Einstellungen → OBS-Verbindung eintragen:
 # OBS_URL=ws://192.168.0.20:4455
 # OBS_PASSWORD=
-# Optional: Schutz für das Split-Relay der Runner
+# Split-Relay der Runner: Port nur für LiveSplit-Daten (Standard UEB_PORT+1) und seine öffentliche Adresse
+# UEB_RELAY_PORT=4401
+# UEB_RELAY_URL=https://nas.tailxxxx.ts.net
+# Optional: eigenes Geheimnis für die Runner-Codes (sonst automatisch erzeugt)
 # UEB_RELAY_TOKEN=
 # Optional: Twitch-Marker
 # TWITCH_CLIENT_ID=

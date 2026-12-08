@@ -52,6 +52,7 @@ export const ICONS = [
   'notifications',
   'radar',
   'mic',
+  'mic_off',
   'record_voice_over',
   'sports_esports',
   'tune',

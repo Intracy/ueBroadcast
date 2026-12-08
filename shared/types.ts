@@ -1,5 +1,6 @@
 // Gemeinsame Typen für Server, Regie-Oberfläche und Overlays.
 import type { HostPlacement } from './host';
+import type { MicMode } from './mics';
 
 export type FeedStatus = 'live' | 'offline' | 'unknown';
 
@@ -16,6 +17,8 @@ export interface FeedState {
   onProgram: boolean;
   inPreview: boolean;
   lastProgramAt: number | null;
+  /** Getrennter Mikrofon-Link des Runners (VDO.Ninja); null = keiner hinterlegt */
+  mic: { mode: MicMode; open: boolean } | null;
 }
 
 /** Slot in einem Layout, Koordinaten relativ zur Leinwand (0–1). */

@@ -6,8 +6,10 @@
 // Voraussetzungen: Node.js ≥ 18, in LiveSplit „Control → Start TCP Server“ (bzw. LiveSplit-Server-Komponente).
 //
 // Aufruf:
+//   node split-relay.mjs --code <persönlicher Relay-Code aus der Regie>
 //   node split-relay.mjs --server https://regie.example.com --feed r01 [--token GEHEIM]
 //                        [--livesplit 127.0.0.1:16834] [--interval 1000]
+// Ohne Node.js: ueBroadcast-Split-Relay (Windows/Mac) unter launcher/split-relay.
 
 import net from 'node:net';
 import { parseArgs } from 'node:util';
@@ -15,6 +17,7 @@ import { parseArgs } from 'node:util';
 function readConfig() {
   const { values: args } = parseArgs({
     options: {
+      code: { type: 'string' },
       server: { type: 'string' },
       feed: { type: 'string' },
       token: { type: 'string', default: '' },
@@ -24,9 +27,10 @@ function readConfig() {
     },
   });
 
-  if (args.help || !args.server || !args.feed) {
+  if (args.help || (!args.code && (!args.server || !args.feed))) {
     console.log(
-      'Aufruf: node split-relay.mjs --server <Regie-URL> --feed <Feed-ID> [--token <Token>] [--livesplit host:port]',
+      'Aufruf: node split-relay.mjs --code <Relay-Code>\n' +
+        '    oder node split-relay.mjs --server <Regie-URL> --feed <Feed-ID> [--token <Token>] [--livesplit host:port]',
     );
     process.exit(args.help ? 0 : 1);
   }
@@ -34,7 +38,14 @@ function readConfig() {
   const [lsHost, lsPortRaw] = args.livesplit.split(':');
   const lsPort = Number(lsPortRaw || 16834);
   const intervalMs = Math.max(250, Number(args.interval) || 1000);
-  const endpoint = `${args.server.replace(/\/$/, '')}/api/feeds/${encodeURIComponent(args.feed)}/run`;
+  let endpoint;
+  if (args.code) {
+    // Persönlicher Code: https://relay.example/run/r01?t=SCHLÜSSEL
+    endpoint = args.code.trim();
+    args.feed = decodeURIComponent(new URL(endpoint).pathname.split('/').pop() ?? '');
+  } else {
+    endpoint = `${args.server.replace(/\/$/, '')}/api/feeds/${encodeURIComponent(args.feed)}/run`;
+  }
   return { args, lsHost, lsPort, intervalMs, endpoint };
 }
 
@@ -121,6 +132,10 @@ async function readSnapshot(ls) {
   }
   const snap = { phase, splitIndex: Number.isFinite(splitIndex) ? splitIndex : -1, currentMs };
   if (deltaMs !== undefined) snap.deltaMs = deltaMs;
+  if (phase === 'Running' || phase === 'Paused') {
+    const name = (await ls.ask('getcurrentsplitname')).trim();
+    if (name) snap.splitName = name;
+  }
   if (phase === 'Ended') snap.finalMs = parseLiveSplitTime(await ls.ask('getfinaltime')) ?? currentMs;
   return snap;
 }

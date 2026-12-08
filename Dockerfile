@@ -24,7 +24,7 @@ COPY shared ./shared
 COPY productions ./productions
 COPY --from=build /app/dist/web ./dist/web
 VOLUME ["/data"]
-EXPOSE 4400
+EXPOSE 4400 4401
 HEALTHCHECK --interval=30s --timeout=3s --start-period=20s \
   CMD wget -qO- "http://127.0.0.1:${UEB_PORT}/api/health" >/dev/null || exit 1
 CMD ["node", "node_modules/tsx/dist/cli.mjs", "server/index.ts"]

@@ -18,6 +18,7 @@ import type {
 import type { ProductionConfig } from './config';
 import { DATA_DIR } from './config';
 import { needsPlayer } from '../../shared/streamUrl';
+import { MIC_MODES, openMics, type MicMode } from '../../shared/mics';
 import { defaultLayouts, assignFeed, emptyComposition, feedsInComposition, switchLayout } from './layouts';
 import { decideAutopilot } from './autopilot';
 import { MediaMtxMonitor, type FeedHealth } from './feedMonitor';
@@ -45,6 +46,7 @@ interface Persisted {
   graphics?: GraphicsState;
   log?: LogEntry[];
   lastProgramAt?: Record<string, number>;
+  micModes?: Record<string, MicMode>;
   format?: unknown;
 }
 
@@ -63,6 +65,8 @@ export class Production extends EventEmitter {
   program: Composition;
   private lastTakeAt: number | null = null;
   private audioFollow = true;
+  /** Mikro-Modus je Runner (fehlt = Automatik) */
+  private micModes = new Map<string, MicMode>();
   private autopilot = false;
   private autopilotLayoutId: string;
   private graphics: GraphicsState = {
@@ -106,6 +110,7 @@ export class Production extends EventEmitter {
       onProgram: false,
       inPreview: false,
       lastProgramAt: null,
+      mic: f.mic?.url ? { mode: 'auto' as MicMode, open: false } : null,
     }));
     const defaultLayout = this.layoutById(config.defaultLayout ?? 'featured') ?? this.layouts[0];
     this.preview = emptyComposition(defaultLayout);
@@ -128,6 +133,7 @@ export class Production extends EventEmitter {
     });
     this.restore();
     this.refreshFeedFlags();
+    this.updateMicFlags();
   }
 
   // ---------------------------------------------------------------- Lifecycle
@@ -143,6 +149,7 @@ export class Production extends EventEmitter {
           f.source?.kind === 'browser' && needsPlayer(f.source.url)
             ? { kind: 'browser' as const, url: `${this.deps.publicUrl}/embed?url=${encodeURIComponent(f.source.url)}` }
             : f.source,
+        micUrl: f.mic?.url || undefined,
       })),
       overlayUrl: `${this.deps.publicUrl}/overlay.html?view=program`,
       backgroundUrl: `${this.deps.publicUrl}/overlay.html?view=background`,
@@ -456,8 +463,9 @@ export class Production extends EventEmitter {
   }
 
   private async applyAudio(): Promise<void> {
-    if (!this.audioFollow) return;
     const layout = this.layoutById(this.program.layoutId);
+    await this.applyMics();
+    if (!this.audioFollow) return;
     // Kommentar im Vollbild: kein Spielton
     // Kommentar im Vollbild oder im Hauptslot: kein Spielton
     const first = layout?.slots[0] ? this.program.slots[layout.slots[0].id] : null;
@@ -466,6 +474,27 @@ export class Production extends EventEmitter {
         ? undefined
         : feedsInComposition(this.program, layout)[0];
     await this.deps.obs.setAudible(new Set(main ? [main] : [])).catch((e) => this.obsError(e));
+  }
+
+  /** Runner-Mikros öffnen/schließen: Automatik folgt dem Programmbild, feste Einstellungen gehen vor. */
+  private async applyMics(): Promise<void> {
+    if (!this.feeds.some((f) => f.mic)) return;
+    const open = this.updateMicFlags();
+    this.changed();
+    await this.deps.obs.setMics(open).catch((e) => this.obsError(e));
+  }
+
+  /** Mikro-Zustand der Runner aus Programmbild und Modi berechnen (ohne OBS). */
+  private updateMicFlags(): Set<string> {
+    const withMic = this.feeds.filter((f) => f.mic);
+    const open = openMics(
+      this.layoutById(this.program.layoutId),
+      this.program,
+      withMic.map((f) => f.id),
+      this.micModes,
+    );
+    for (const f of withMic) f.mic = { mode: this.micModes.get(f.id) ?? 'auto', open: open.has(f.id) };
+    return open;
   }
 
   private autopilotTick(): void {
@@ -577,6 +606,22 @@ export class Production extends EventEmitter {
         await this.take(next, 'Direktschnitt');
         break;
       }
+      case 'mic': {
+        const feed = this.feeds.find((f) => f.id === p.feedId);
+        if (!feed?.mic) throw new ActionError('Für diesen Runner ist kein Mikro hinterlegt');
+        if (!MIC_MODES.includes(p.mode as MicMode)) throw new ActionError('Unbekannter Mikro-Modus');
+        if (p.mode === 'auto') this.micModes.delete(feed.id);
+        else this.micModes.set(feed.id, p.mode as MicMode);
+        await this.applyMics();
+        const label = { auto: 'Automatik', on: 'immer an', off: 'aus' }[p.mode as MicMode];
+        this.addLog('audio', `Mikro ${feed.label}: ${label}`);
+        break;
+      }
+      case 'mics.auto':
+        this.micModes.clear();
+        await this.applyMics();
+        this.addLog('audio', 'Alle Runner-Mikros auf Automatik');
+        break;
       case 'audioFollow':
         this.audioFollow = !!p.enabled;
         await this.applyAudio();
@@ -683,6 +728,7 @@ export class Production extends EventEmitter {
       autopilotLayoutId: this.autopilotLayoutId,
       graphics: this.graphics,
       log: this.log,
+      micModes: Object.fromEntries(this.micModes),
       lastProgramAt: Object.fromEntries(
         this.feeds.filter((f) => f.lastProgramAt).map((f) => [f.id, f.lastProgramAt as number]),
       ),
@@ -720,6 +766,10 @@ export class Production extends EventEmitter {
       if (preview) this.preview = preview;
       if (program) this.program = program;
       if (typeof data.audioFollow === 'boolean') this.audioFollow = data.audioFollow;
+      for (const [id, mode] of Object.entries(data.micModes ?? {})) {
+        if (MIC_MODES.includes(mode) && mode !== 'auto' && this.feeds.some((f) => f.id === id && f.mic))
+          this.micModes.set(id, mode);
+      }
       if (typeof data.autopilotLayoutId === 'string') this.autopilotLayoutId = data.autopilotLayoutId;
       // Autopilot startet aus Sicherheitsgründen immer aus.
       // Vollbild-Tabelle startet nie eingeblendet

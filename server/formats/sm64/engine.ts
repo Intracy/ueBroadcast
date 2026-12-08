@@ -135,6 +135,8 @@ export class Sm64Engine {
           r.splitName = this.splits[target]?.name ?? null;
           significant = true;
         }
+        // Eigener Split-Name des Runners (aus LiveSplit) hat Vorrang vor dem Namen der Standard-Route
+        if (snap.splitName) r.splitName = snap.splitName;
         const phase = snap.phase === 'Running' ? 'running' : 'paused';
         if (r.phase !== phase) significant = true;
         r.phase = phase;

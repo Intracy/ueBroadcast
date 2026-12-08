@@ -4,6 +4,51 @@ import { clockTime } from '../../../shared/format';
 import { send } from '../api';
 import { formatUi } from '../formats';
 import { Toggle } from './bits';
+import { Icon } from '../theme/Icon';
+import type { MicMode } from '../../../shared/mics';
+
+/** Runner-Mikros: Modus je Runner (Auto/An/Aus) und ob es gerade offen ist. */
+function MicList({ production }: { production: ProductionState }) {
+  const withMic = production.feeds.filter((f) => f.mic);
+  if (!withMic.length) return null;
+  const modes: Array<[MicMode, string]> = [
+    ['auto', 'Auto'],
+    ['on', 'An'],
+    ['off', 'Aus'],
+  ];
+  return (
+    <div>
+      <h4>Runner-Mikros</h4>
+      <p className="muted small">Auto: offen, solange der Runner groß im Bild ist (Einzel, Haupt, Duell).</p>
+      <ul className="mic-list">
+        {withMic.map((f) => (
+          <li key={f.id}>
+            <span className={`mic-state ${f.mic!.open ? 'open' : ''}`} title={f.mic!.open ? 'offen' : 'zu'}>
+              <Icon name={f.mic!.open ? 'mic' : 'mic_off'} filled={f.mic!.open} size={18} />
+            </span>
+            <span className="mic-name">{f.label}</span>
+            <div className="segmented small" role="radiogroup" aria-label={`Mikro ${f.label}`}>
+              {modes.map(([m, label]) => (
+                <button
+                  key={m}
+                  className={f.mic!.mode === m ? 'active' : ''}
+                  aria-checked={f.mic!.mode === m}
+                  role="radio"
+                  onClick={() => send('mic', { feedId: f.id, mode: m })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <button className="btn ghost small" onClick={() => send('mics.auto', {})}>
+        Alle auf Auto
+      </button>
+    </div>
+  );
+}
 
 interface Props {
   state: AppState;
@@ -150,8 +195,9 @@ function ShowTab({ state, production }: { state: AppState; production: Productio
           checked={production.audioFollow}
           onChange={(v) => send('audioFollow', { enabled: v })}
           label="Audio-Follow"
-          hint="Nur der Feed im Hauptslot ist hörbar."
+          hint="Nur der Spielton des Feeds im Hauptslot ist hörbar."
         />
+        <MicList production={production} />
         {formatUi(production.format).radar && (
           <>
             <Toggle

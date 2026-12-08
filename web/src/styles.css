@@ -2902,3 +2902,93 @@ tr.phase-finished td:first-child {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ================================================================== Runner-Mikros */
+
+.mic-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: var(--md-sys-shape-full);
+  font: var(--md-sys-typescale-label-medium);
+  cursor: pointer;
+  white-space: nowrap;
+  flex: none;
+}
+
+.mic-btn.compact {
+  height: 22px;
+  padding: 0 7px 0 5px;
+  font: var(--md-sys-typescale-label-small);
+}
+
+/* Auf Videoflächen: feste Farben */
+.mic-btn.closed {
+  background: rgb(0 0 0 / 0.55);
+  color: var(--media-muted);
+}
+
+.mic-btn.open {
+  background: var(--tally-preview);
+  color: #fff;
+}
+
+.mic-btn.mode-off {
+  background: rgb(120 20 24 / 0.85);
+  color: #ffd9d7;
+}
+
+.mic-btn:hover {
+  filter: brightness(1.15);
+}
+
+.mic-list {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mic-list li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+
+.mic-state {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--on-surface-variant);
+  background: var(--md-sys-color-surface-container-highest);
+}
+
+.mic-state.open {
+  color: #fff;
+  background: var(--tally-preview);
+}
+
+.mic-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.segmented.small {
+  height: 32px;
+}
+
+.segmented.small button {
+  min-width: 44px;
+  padding: 0 12px;
+  font: var(--md-sys-typescale-label-medium);
+}

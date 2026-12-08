@@ -89,11 +89,11 @@ Ohne Aufgabenplaner, mit Docker Compose: `docker compose up -d --build` im Repo-
 
 Über den Knopf **Einstellungen** oben rechts (oder einen Klick auf den OBS-Status) öffnet sich die Einstellungsseite mit drei Reitern:
 
-| Reiter                                      | Inhalt                                                                                                                                                                                                                                                                                    |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Runner** (bei anderen Formaten **Feeds**) | Runner hinzufügen, bearbeiten, sortieren und entfernen. Pro Runner: Name, Twitch-Kanal, Discord, PB, Plattform, Notizen, Signalquelle (Stream über den Ingest-Server oder Browser-Link), Vorschau-Adresse, Ingest-Pfad. Dazu die Sendeadresse und der Split-Relay-Befehl zum Weitergeben. |
-| **Produktion**                              | Name, Beschreibung, SM64-Kategorie (0, 1, 16, 70, 120 Star), Wertung, Simulationsmodus, Ingest-Server (MediaMTX), Autopilot-Haltezeit, zusätzliche OBS-Quellen, Twitch-Marker, Token für das Split-Relay                                                                                  |
-| **OBS-Verbindung**                          | Status, WebSocket-Adresse und Passwort, „OBS einrichten“, Overlay-Adresse                                                                                                                                                                                                                 |
+| Reiter                                      | Inhalt                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Runner** (bei anderen Formaten **Feeds**) | Runner hinzufügen, bearbeiten, sortieren und entfernen. Pro Runner: Name, Twitch-Kanal, Discord, PB, Plattform, Notizen, Signalquelle (Stream über den Ingest-Server oder Browser-Link), VDO.Ninja-Links für Bild und Mikro, Vorschau-Adresse, Ingest-Pfad. Dazu die Sende-Links und der persönliche Relay-Code zum Weitergeben. |
+| **Produktion**                              | Name, Beschreibung, SM64-Kategorie (0, 1, 16, 70, 120 Star), Wertung, Simulationsmodus, Ingest-Server (MediaMTX), Autopilot-Haltezeit, zusätzliche OBS-Quellen, Twitch-Marker, Token für das Split-Relay                                                                                                                         |
+| **OBS-Verbindung**                          | Status, WebSocket-Adresse und Passwort, „OBS einrichten“, Overlay-Adresse                                                                                                                                                                                                                                                        |
 
 Änderungen sammeln sich in einer Leiste unten und werden erst mit **Speichern** übernommen. Die Produktion lädt dann sofort neu: Neue Runner erscheinen in Multiview, Radar und Tabelle, das Raster „Alle“ passt sich der Anzahl an. Ist OBS bereits eingerichtet, legt ueBroadcast die Quellen neuer Runner direkt an. Laufende Runs, Bestzeiten und das Logbuch bleiben erhalten.
 
@@ -213,15 +213,23 @@ Die Vorlage ist [`productions/sm64-marathon.json`](productions/sm64-marathon.jso
    - Runner senden aus OBS per SRT an `srt://<ingest>:8890?streamid=publish:runner01:<user>:<pass>` (720p60, 4–6 Mbit/s, Keyframe 1–2 s).
    - Unter **Einstellungen → Produktion** die Adresse des Ingest-Servers eintragen. Danach füllt **„Adressen vom Ingest-Server übernehmen“** beim Runner Stream-Adresse (`srt://<ingest>:8890?streamid=read:runner01`), Vorschau (`http://<ingest>:8889/runner01`) und Pfad aus; die API-Adresse (`http://<ingest>:9997`, für Verbindungsstatus und Bitrate) lässt sich ebenso ableiten.
    - Genaue Syntax für Pfade und Zugangsdaten in der MediaMTX-Dokumentation prüfen.
-3. **Splits abstimmen:** Alle Runner nutzen LiveSplit mit derselben Split-Einteilung. Die Einteilung steht als `formatConfig.splits` in der Konfiguration (`name`, `stars` = Sterne nach dem Split, `pbAt` = Anteil der PB-Zeit). Ohne Angabe gelten die Beispiel-Splits aus `server/formats/sm64/splits.ts` – die vorab mit den Runnern abstimmen.
-4. **Split-Relay bei jedem Runner:** In LiveSplit den TCP-Server starten (Control → Start TCP Server, Port 16834). Dann beim Runner:
-   ```bash
-   node split-relay.mjs --server https://<regie-adresse> --feed r01 --token <UEB_RELAY_TOKEN>
-   ```
-   Den fertigen Befehl je Runner zeigt **Einstellungen → Runner** zum Kopieren an. Das Relay ([`tools/split-relay.mjs`](tools/split-relay.mjs)) hat keine Abhängigkeiten und braucht nur Node.js. Es sendet ausgehend, beim Runner ist keine Portfreigabe nötig. Fällt ein Relay aus, bedient die Regie den Run im Reiter „Runs & Tabelle“ von Hand.
-5. **Wertung** und **Simulationsmodus** unter **Einstellungen → Produktion** festlegen. Für das echte Event die Simulation ausschalten; mit Simulation lässt sich auch mit echtem OBS proben.
+3. **Signal per VDO.Ninja (zwei Links je Runner):** Unter **Einstellungen → Runner** beim Runner „Browser-Link“ wählen und **VDO.Ninja-Links erzeugen** klicken. Das legt eine geheime Stream-ID an und trägt zwei Empfangs-Links ein:
+   - **Bild + Spielton** (`?view=<id>&proaudio&videobitrate=4000`) – wird die Quelle „ueB Feed r01“ in OBS.
+   - **Mikrofon** (`?view=<id>_mic&novideo`) – wird die Quelle „ueB Mikro r01“ in der Szene „ueB Mikros“, die außerhalb des Bildes in beiden Programm-Szenen liegt.
 
-Damit die Runner die Regie erreichen, muss ueBroadcast von außen erreichbar sein (z. B. hinter einem Reverse-Proxy mit HTTPS). Dann unbedingt unter **Einstellungen → Produktion** ein Relay-Token erzeugen.
+   Darunter stehen die passenden Sende-Links für den Runner; **„Alles für … kopieren“** legt beide Links und den Relay-Code als fertigen Text in die Zwischenablage. Wie der Runner sie einrichtet, steht in der Runner-Anleitung.
+
+4. **Mikros in der Regie:** Jede Runner-Kachel hat einen Mikro-Knopf (Auto → An → Aus), dazu die Liste **Sendung → Runner-Mikros**. Auto öffnet die Mikros der Runner, die groß im Bild sind (Einzel, Haupt, Duell – höchstens zwei); in 4er, Alle und im Kommentar-Vollbild sind alle zu. Der Spielton folgt weiter dem Hauptbild (Audio-Follow).
+5. **Split-Relay (LiveSplit):** ueBroadcast öffnet neben der Regie einen zweiten Port nur für Split-Daten (`UEB_PORT + 1`, also 4401; `UEB_RELAY_PORT=0` schaltet ihn ab). Über ihn ist nichts anderes erreichbar.
+   - Diesen Port aus dem Internet erreichbar machen, am einfachsten mit [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) auf dem Rechner mit ueBroadcast: `tailscale funnel --bg 4401`. Die angezeigte Adresse (`https://<rechner>.<tailnet>.ts.net`) unter **Einstellungen → Produktion → Split-Relay der Runner** eintragen.
+   - Danach zeigt jeder Runner unter **Einstellungen → Runner** seinen persönlichen Relay-Code (`https://…/run/r01?t=…`). Der Schlüssel gilt nur für diesen Runner; ein anderes Geheimnis unter „Eigenes Geheimnis“ macht alle Codes ungültig.
+   - Beim Runner: LiveSplit → Rechtsklick → Control → **Start TCP Server**, dann [`runner/ueBroadcast-Split-Relay.exe`](runner/ueBroadcast-Split-Relay.exe) starten und einmal den Code einfügen. Ohne Windows-Programm geht auch `node tools/split-relay.mjs --code <Relay-Code>`.
+   - Das Relay schickt Timer, Split-Nummer und den Split-Namen aus den eigenen Splits des Runners. Die Sternzahl schätzt ueBroadcast aus der Split-Nummer anhand der Kategorie-Route (`formatConfig.splits`, Standard: 17 Splits für 70 Star) – bei stark abweichenden Split-Dateien stimmt sie nur ungefähr. Fällt ein Relay aus, bedient die Regie den Run im Reiter „Runs & Tabelle“ von Hand.
+6. **Wertung** und **Simulationsmodus** unter **Einstellungen → Produktion** festlegen. Für das echte Event die Simulation ausschalten; mit Simulation lässt sich auch mit echtem OBS proben.
+
+Bandbreite: Zehn Runner mit je etwa 4 Mbit/s Bild plus Ton brauchen beim Empfang rund 45 Mbit/s Download, zusätzlich zum eigenen Stream-Upload.
+
+Für Ingest über einen eigenen Server (SRT statt VDO.Ninja) gibt es weiter die Felder für MediaMTX und **„Adressen vom Ingest-Server übernehmen“**.
 
 ## Twitch
 
@@ -236,6 +244,13 @@ cd launcher/windows
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ../../ueBroadcast.exe .
 ```
 
+Ebenso das Split-Relay für die Runner (`launcher/split-relay`):
+
+```bash
+cd launcher/split-relay
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ../../runner/ueBroadcast-Split-Relay.exe .
+```
+
 Farben und Symbole der Oberfläche werden erzeugt: `web/src/theme/tokens.css` aus der Grundfarbe `#2F5FD0` (M3 Tonal Spot, plus feste Farben für Programm, Vorschau und Warnung), `web/src/theme/icons.ts` aus den Material Symbols (Rounded). Zum Ändern die Werte in `tools/m3-theme.mts` bzw. `tools/m3-icons.mts` anpassen und neu erzeugen:
 
 ```bash
@@ -246,7 +261,7 @@ npx tsx tools/m3-icons.mts
 
 ```bash
 npm run dev        # Server mit Neustart bei Änderungen + Oberfläche mit Hot-Reload auf http://localhost:5173
-npm test           # Tests (Layouts, Autopilot, SM64-Logik, Radar, Produktion, Relay)
+npm test           # Tests (Layouts, Autopilot, SM64-Logik, Radar, Produktion, Relay, Mikros, OBS)
 npm run typecheck
 npm run format
 ```
@@ -267,7 +282,9 @@ web/src/
   overlay/         OBS-Overlay
 shared/            Typen und Helfer für Server und Browser
 productions/       Produktionen (eine JSON-Datei je Produktion)
-tools/             Split-Relay für die Runner, Generatoren für Farben und Symbole
+tools/             Split-Relay (Node.js), Generatoren für Farben und Symbole
+runner/            Für die Runner: Split-Relay für Windows (ueBroadcast-Split-Relay.exe)
+launcher/          Quellcode der Windows-Programme (Starter, Split-Relay; Go)
 nas/               Installations- und Update-Skript für die Synology (Aufgabenplaner)
 ```
 
@@ -275,7 +292,7 @@ Technik: TypeScript durchgehend, Node.js-Server (`ws`, `obs-websocket-js`), Ober
 
 ## Grenzen und nächste Schritte
 
-- **Kein Login:** ueBroadcast ist für das lokale Netz gedacht. Wer es öffentlich erreichbar macht (für das Split-Relay), sollte die Regie-Seite hinter einen Reverse-Proxy mit Zugangsschutz legen und das Relay-Token setzen.
+- **Kein Login:** ueBroadcast ist für das lokale Netz gedacht. Für die Runner nur den Relay-Port (4401) öffentlich machen, nie die Regie selbst.
 - **OBS** ist gegen einen nachgebauten obs-websocket-Server getestet. Vor dem Event einmal mit echtem OBS und echten SRT-Feeds proben, besonders die Last beim Dekodieren von zehn Feeds.
 - **therun.gg** ist nicht angebunden. Das eigene Split-Relay liefert dieselben Daten direkt aus LiveSplit.
 - Noch offen aus dem Konzept: Replays aus der Ingest-Aufzeichnung, Twitch-Umfragen und Predictions, Runner-Check-in, Runner-Interviews per VDO.Ninja.

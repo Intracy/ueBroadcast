@@ -75,4 +75,6 @@ export interface RunSnapshot {
   finalMs?: number | null;
   /** Uhr-Geschwindigkeit, nur für Simulation */
   rate?: number;
+  /** Name des aktuellen Splits aus den eigenen LiveSplit-Splits des Runners */
+  splitName?: string;
 }

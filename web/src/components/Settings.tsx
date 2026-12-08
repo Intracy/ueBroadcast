@@ -9,6 +9,7 @@ import type {
   SourceKind,
 } from '../../../shared/settings';
 import { ingestAddresses, nextFeedId } from '../../../shared/settings';
+import { newStreamId, streamIdOf, vdoLinks, type VdoLinks } from '../../../shared/vdoNinja';
 import { formatDuration, parseDuration } from '../../../shared/format';
 import { apiRequest, pushToast, send } from '../api';
 import { Toggle } from './bits';
@@ -26,6 +27,7 @@ interface AppDraft {
   obsPassword: string | undefined;
   publicUrl: string;
   relayToken: string;
+  relayUrl: string;
 }
 
 const PLATFORMS = ['', 'N64-Konsole', 'Emulator (PC)', 'Wii U / Switch Online', 'Sonstiges'];
@@ -37,7 +39,13 @@ const SCORING_LABEL: Record<string, string> = {
 };
 
 function appDraftFrom(s: SettingsResponse): AppDraft {
-  return { obsUrl: s.app.obsUrl, obsPassword: undefined, publicUrl: s.app.publicUrl, relayToken: s.app.relayToken };
+  return {
+    obsUrl: s.app.obsUrl,
+    obsPassword: undefined,
+    publicUrl: s.app.publicUrl,
+    relayToken: s.app.relayToken,
+    relayUrl: s.app.relayUrl,
+  };
 }
 
 /** Standard-Pfad im Ingest-Server zu einer Feed-ID: r07 → runner07 */
@@ -94,6 +102,7 @@ export function Settings({ state, tab, go }: Props) {
         if (appDraft.obsPassword !== undefined) patch.obsPassword = appDraft.obsPassword;
         if (appDraft.publicUrl !== loaded.app.publicUrl) patch.publicUrl = appDraft.publicUrl;
         if (appDraft.relayToken !== loaded.app.relayToken) patch.relayToken = appDraft.relayToken;
+        if (appDraft.relayUrl !== loaded.app.relayUrl) patch.relayUrl = appDraft.relayUrl;
         result = await apiRequest<SettingsResponse>('/api/settings/app', patch);
       }
       if (prodDirty && prodDraft) {
@@ -162,6 +171,8 @@ export function Settings({ state, tab, go }: Props) {
               isSm64={isSm64}
               word={feedWord}
               relay={{ server: appDraft.publicUrl || location.origin, token: appDraft.relayToken }}
+              relayCodes={loaded.relayCodes ?? {}}
+              relayReady={!!loaded.app.relayUrl}
             />
           )}
           {active === 'produktion' && prodDraft && (
@@ -202,9 +213,11 @@ interface FeedsTabProps {
   isSm64: boolean;
   word: string;
   relay: { server: string; token: string };
+  relayCodes: Record<string, string>;
+  relayReady: boolean;
 }
 
-function FeedsTab({ draft, savedIds, update, state, isSm64, word, relay }: FeedsTabProps) {
+function FeedsTab({ draft, savedIds, update, state, isSm64, word, relay, relayCodes, relayReady }: FeedsTabProps) {
   const [selectedId, setSelectedId] = useState<string | null>(draft.feeds[0]?.id ?? null);
   const selectedIndex = draft.feeds.findIndex((f) => f.id === selectedId);
   const selected = selectedIndex >= 0 ? draft.feeds[selectedIndex] : null;
@@ -234,6 +247,7 @@ function FeedsTab({ draft, savedIds, update, state, isSm64, word, relay }: Feeds
       sourceUrl: fromIngest?.sourceUrl ?? '',
       previewUrl: fromIngest?.previewUrl ?? '',
       ingestPath: fromIngest ? ingestPath : '',
+      micUrl: '',
       meta: {},
     };
     setFeeds([...draft.feeds, feed]);
@@ -317,6 +331,8 @@ function FeedsTab({ draft, savedIds, update, state, isSm64, word, relay }: Feeds
           singular={singular}
           ingestHost={draft.ingestHost}
           relay={relay}
+          relayCode={relayCodes[selected.id] ?? null}
+          relayReady={relayReady}
           onChange={(patch) => {
             patchFeed(selectedIndex, patch);
             if (patch.id) setSelectedId(patch.id);
@@ -343,9 +359,23 @@ interface FeedFormProps {
   singular: string;
   ingestHost: string;
   relay: { server: string; token: string };
+  relayCode: string | null;
+  relayReady: boolean;
   onChange: (patch: Partial<FeedSettings>) => void;
   onMove: (dir: -1 | 1) => void;
   onRemove: () => void;
+}
+
+/** Text, den die Regie dem Runner schickt: seine zwei VDO.Ninja-Links und der Relay-Code. */
+function runnerPackage(name: string, links: VdoLinks | null, relayCode: string | null): string {
+  const lines = [`70 Star Invitational – deine persönlichen Links, ${name}`, ''];
+  if (links) {
+    lines.push('1) Bild + Spielton (OBS Virtuelle Kamera + virtuelles Audiokabel):', links.gamePush, '');
+    lines.push('2) Mikrofon (nur Ton):', links.micPush, '');
+  }
+  if (relayCode) lines.push('3) Relay-Code für LiveSplit (einmal ins Split-Relay einfügen):', relayCode, '');
+  lines.push('Bitte nicht weitergeben – die Links sind nur für dich.');
+  return lines.join('\n');
 }
 
 function FeedForm({
@@ -358,10 +388,19 @@ function FeedForm({
   singular,
   ingestHost,
   relay,
+  relayCode,
+  relayReady,
   onChange,
   onMove,
   onRemove,
 }: FeedFormProps) {
+  const streamId = feed.sourceKind === 'browser' ? streamIdOf(feed.sourceUrl) : null;
+  const links = streamId ? vdoLinks(streamId, feed.label) : null;
+  const makeVdoLinks = () => {
+    const id = streamId ?? newStreamId(feed.id);
+    const l = vdoLinks(id, feed.label);
+    onChange({ sourceKind: 'browser', sourceUrl: l.gameView, micUrl: l.micView, previewUrl: '', ingestPath: '' });
+  };
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [pbText, setPbText] = useState(typeof feed.meta.pbMs === 'number' ? formatDuration(feed.meta.pbMs) : '');
   const meta = (key: string) => (typeof feed.meta[key] === 'string' ? (feed.meta[key] as string) : '');
@@ -518,10 +557,27 @@ function FeedForm({
             </label>
           ))}
         </div>
+        {feed.sourceKind === 'browser' && (
+          <div className="row">
+            <button className="btn tonal small" onClick={makeVdoLinks}>
+              <Icon name="link" size={18} />
+              {streamId ? 'VDO.Ninja-Links neu aufbauen' : 'VDO.Ninja-Links erzeugen (Bild + Mikro)'}
+            </button>
+            <span className="muted small">
+              {streamId
+                ? `Stream-ID ${streamId} · Empfangs-Links für Bild/Spielton und Mikro`
+                : 'Legt eine geheime Stream-ID an und trägt beide Empfangs-Links ein.'}
+            </span>
+          </div>
+        )}
         {feed.sourceKind !== 'none' && (
           <div className="form-grid">
             <label className="field wide" htmlFor={fid('source')}>
-              <span>{feed.sourceKind === 'media' ? 'Stream-Adresse, die OBS abspielt *' : 'Browser-Adresse *'}</span>
+              <span>
+                {feed.sourceKind === 'media'
+                  ? 'Stream-Adresse, die OBS abspielt *'
+                  : 'Bild + Spielton (Browser-Adresse) *'}
+              </span>
               <input
                 id={fid('source')}
                 value={feed.sourceUrl}
@@ -533,6 +589,19 @@ function FeedForm({
                 }
                 aria-invalid={!feed.sourceUrl.trim()}
               />
+            </label>
+            <label className="field wide" htmlFor={fid('mic')}>
+              <span>Mikrofon des {singular}s (Browser-Adresse, nur Ton)</span>
+              <input
+                id={fid('mic')}
+                value={feed.micUrl}
+                onChange={(e) => onChange({ micUrl: e.target.value })}
+                placeholder="https://vdo.ninja/?view=…_mic&novideo"
+              />
+              <small className="muted">
+                Eigene Quelle in OBS („ueB Mikro {feed.id}“) mit eigenem Regler. Die Regie öffnet es automatisch, wenn
+                der {singular} groß im Bild ist.
+              </small>
             </label>
             <label className="field" htmlFor={fid('preview')}>
               <span>Vorschau für die Multiview</span>
@@ -566,17 +635,47 @@ function FeedForm({
         </div>
       </fieldset>
 
-      {(isSm64 || publishUrl) && (
+      {(isSm64 || publishUrl || links) && (
         <fieldset>
           <legend>Für den {singular} zum Weitergeben</legend>
           {publishUrl && (
             <CopyLine label="Sendeadresse für sein OBS (Benutzer/Passwort aus MediaMTX ergänzen)" value={publishUrl} />
           )}
-          {isSm64 && (
+          {links && (
             <>
-              <CopyLine label="Split-Relay starten (LiveSplit-TCP-Server muss laufen)" value={relayCmd} />
-              {isNew && <p className="muted small">Das Relay funktioniert erst, nachdem du gespeichert hast.</p>}
+              <CopyLine label="1 · Bild + Spielton senden (VDO.Ninja)" value={links.gamePush} />
+              <CopyLine label="2 · Mikrofon senden (VDO.Ninja)" value={links.micPush} />
             </>
+          )}
+          {isSm64 &&
+            (relayCode ? (
+              <CopyLine label="3 · Relay-Code für LiveSplit (ins Split-Relay einfügen)" value={relayCode} />
+            ) : relayReady ? (
+              <p className="muted small">Der Relay-Code erscheint, sobald du gespeichert hast.</p>
+            ) : (
+              <>
+                <p className="muted small">
+                  Für den Relay-Code im Reiter „Produktion“ die öffentliche Relay-Adresse eintragen. Im Heimnetz geht
+                  auch:
+                </p>
+                <CopyLine label="Split-Relay (Node.js) im Heimnetz" value={relayCmd} />
+              </>
+            ))}
+          {(links || relayCode) && (
+            <div className="row">
+              <button
+                className="btn tonal small"
+                onClick={() =>
+                  navigator.clipboard
+                    .writeText(runnerPackage(feed.label, links, relayCode))
+                    .then(() => pushToast('ok', `Links für ${feed.label} kopiert`))
+                }
+              >
+                <Icon name="content_copy" size={18} />
+                Alles für {feed.label || `den ${singular}`} kopieren
+              </button>
+              {isNew && <span className="muted small">Erst speichern, dann weitergeben.</span>}
+            </div>
           )}
         </fieldset>
       )}
@@ -809,14 +908,30 @@ function ProductionTab({
       {isSm64 && (
         <fieldset>
           <legend>Split-Relay der Runner</legend>
+          <p className="fieldset-intro">
+            Runner melden ihren LiveSplit-Stand über einen eigenen Port, der nur Split-Daten annimmt (Port{' '}
+            {location.port ? Number(location.port) + 1 : 4401}). Mach ihn aus dem Internet erreichbar, z. B. mit{' '}
+            <code>tailscale funnel --bg {location.port ? Number(location.port) + 1 : 4401}</code>, und trag die Adresse
+            hier ein. Jeder Runner bekommt daraus seinen persönlichen Code (Reiter „Runner“).
+          </p>
+          <label className="field" htmlFor="app-relay-url">
+            <span>Öffentliche Relay-Adresse</span>
+            <input
+              id="app-relay-url"
+              value={app.relayUrl}
+              onChange={(e) => updateApp({ relayUrl: e.target.value })}
+              placeholder="https://dein-mac.tailxxxx.ts.net"
+            />
+          </label>
           <label className="field" htmlFor="app-relay-token">
-            <span>Zugangs-Token</span>
+            <span>Eigenes Geheimnis für die Codes (optional)</span>
             <input
               id="app-relay-token"
               value={app.relayToken}
               onChange={(e) => updateApp({ relayToken: e.target.value })}
-              placeholder="leer = ohne Schutz (nur im lokalen Netz)"
+              placeholder="leer = automatisch erzeugt"
             />
+            <small className="muted">Ändern macht alle bisherigen Runner-Codes ungültig.</small>
           </label>
           <button
             className="btn small"
@@ -830,9 +945,6 @@ function ProductionTab({
           >
             Zufälliges Token erzeugen
           </button>
-          <p className="muted small">
-            Pflicht, sobald ueBroadcast aus dem Internet erreichbar ist. Das Token steht im Relay-Befehl jedes Runners.
-          </p>
         </fieldset>
       )}
     </div>

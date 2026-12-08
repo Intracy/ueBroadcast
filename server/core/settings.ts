@@ -20,6 +20,7 @@ interface StoredSettings {
   obsPassword?: string;
   publicUrl?: string;
   relayToken?: string;
+  relayUrl?: string;
 }
 
 /** Liest gespeicherte App-Einstellungen; sie haben Vorrang vor der .env. */
@@ -33,6 +34,7 @@ export function applyStoredSettings(cfg: AppConfig, file = SETTINGS_FILE): AppCo
       obsPassword: s.obsPassword !== undefined ? s.obsPassword || undefined : cfg.obsPassword,
       publicUrl: s.publicUrl ? s.publicUrl.replace(/\/$/, '') : cfg.publicUrl,
       relayToken: s.relayToken !== undefined ? s.relayToken || null : cfg.relayToken,
+      relayUrl: s.relayUrl !== undefined ? s.relayUrl.replace(/\/$/, '') : cfg.relayUrl,
     };
   } catch (err) {
     console.error('data/settings.json unlesbar:', err);
@@ -47,6 +49,8 @@ export function appSettingsView(cfg: AppConfig): AppSettingsView {
     publicUrl: cfg.publicUrl,
     relayToken: cfg.relayToken ?? '',
     port: cfg.port,
+    relayPort: cfg.relayPort,
+    relayUrl: cfg.relayUrl,
   };
 }
 
@@ -80,11 +84,17 @@ export function mergeAppSettings(cfg: AppConfig, patch: AppSettingsPatch, file =
     next.publicUrl = url || `http://localhost:${cfg.port}`;
   }
   if (patch.relayToken !== undefined) next.relayToken = trimStr(patch.relayToken, 200) || null;
+  if (patch.relayUrl !== undefined) {
+    const url = trimStr(patch.relayUrl).replace(/\/$/, '');
+    checkUrl(url, ['http', 'https'], 'Relay-Adresse für Runner');
+    next.relayUrl = url;
+  }
   const stored: StoredSettings = {
     obsUrl: next.obsUrl ?? '',
     obsPassword: next.obsPassword ?? '',
     publicUrl: next.publicUrl,
     relayToken: next.relayToken ?? '',
+    relayUrl: next.relayUrl,
   };
   writeJsonFile(file, stored);
   return next;
@@ -123,6 +133,7 @@ export function productionSettingsView(c: ProductionConfig): ProductionSettings 
         sourceUrl: f.source?.url ?? '',
         previewUrl: f.previewUrl ?? '',
         ingestPath: f.ingestPath ?? '',
+        micUrl: f.mic?.url ?? '',
         meta,
       };
     }),
@@ -159,6 +170,11 @@ function cleanFeed(raw: FeedSettings, index: number): FeedConfig {
   }
   const ingestPath = trimStr(raw.ingestPath, 100);
   if (ingestPath) feed.ingestPath = ingestPath;
+  const micUrl = trimStr(raw.micUrl, 1000);
+  if (micUrl) {
+    checkUrl(micUrl, ['http', 'https'], `${label}: Mikrofon-Adresse`);
+    feed.mic = { url: micUrl };
+  }
   const meta: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(raw.meta ?? {})) {
     if (!ALLOWED_META.has(k)) continue;

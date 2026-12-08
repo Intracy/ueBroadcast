@@ -5,6 +5,30 @@ import { DeltaText, ScoreBadge, TimerText } from './bits';
 import { LiveFeed, canShowLive } from './LiveFrame';
 import { CamVideo, startCam, useCommentaryCam } from './CommentaryCam';
 import { HOST_FEED_ID, hostOf } from '../../../shared/host';
+import { nextMicMode, type MicMode } from '../../../shared/mics';
+import { Icon } from '../theme/Icon';
+
+const MIC_LABEL: Record<MicMode, string> = { auto: 'Auto', on: 'An', off: 'Aus' };
+
+/** Mikro-Schalter eines Runners: zeigt, ob es gerade offen ist; Klick schaltet Auto → An → Aus. */
+export function MicButton({ feed, compact = false }: { feed: FeedState; compact?: boolean }) {
+  if (!feed.mic) return null;
+  const { mode, open } = feed.mic;
+  return (
+    <button
+      className={`mic-btn ${open ? 'open' : 'closed'} mode-${mode} ${compact ? 'compact' : ''}`}
+      title={`Mikro ${feed.label}: ${open ? 'offen' : 'zu'} (${MIC_LABEL[mode]}) – klicken zum Umschalten`}
+      onClick={(e) => {
+        e.stopPropagation();
+        send('mic', { feedId: feed.id, mode: nextMicMode(mode) });
+      }}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
+      <Icon name={open ? 'mic' : 'mic_off'} filled={open} size={compact ? 16 : 18} />
+      <span>{MIC_LABEL[mode]}</span>
+    </button>
+  );
+}
 
 interface Props {
   production: ProductionState;
@@ -154,6 +178,7 @@ function FeedTile({
         <i className={`dot ${feed.status}`} title={feed.status} />
         <strong>{feed.label}</strong>
         <ScoreBadge insight={insight} />
+        <MicButton feed={feed} compact />
       </div>
       <div className="tile-bottom">
         <span className="status">{insight?.status}</span>

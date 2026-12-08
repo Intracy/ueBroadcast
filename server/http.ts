@@ -137,7 +137,9 @@ export function createHttpServer(app: UebApp): Server {
       if (req.method === 'POST' && path.startsWith('/api/')) {
         const runMatch = path.match(/^\/api\/feeds\/([^/]+)\/run$/);
         if (runMatch) {
-          if (app.cfg.relayToken && req.headers['x-ueb-token'] !== app.cfg.relayToken) {
+          const feedId = decodeURIComponent(runMatch[1]);
+          const token = (req.headers['x-ueb-token'] as string | undefined) ?? url.searchParams.get('t') ?? undefined;
+          if (!app.relayAllowed(feedId, token, true)) {
             return sendJson(res, 401, { error: 'Token fehlt oder falsch' });
           }
           if (!app.active) throw new ActionError('Keine Produktion aktiv');

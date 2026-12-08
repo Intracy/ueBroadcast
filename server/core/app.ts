@@ -16,6 +16,7 @@ import { TwitchClient } from '../integrations/twitch';
 import { FORMATS, formatById } from '../formats';
 import { ActionError } from '../formats/types';
 import { webBuildId } from './build';
+import { relayCode, relaySecret, tokenMatches } from './relay';
 
 export const VERSION = '0.1.0';
 
@@ -28,6 +29,7 @@ export class UebApp extends EventEmitter {
   configFiles = new Map<string, string>();
   active: Production | null = null;
   private buildTimer: NodeJS.Timeout | null = null;
+  private secret: string | null = null;
   private lastBuild: string | null = null;
 
   constructor(
@@ -122,13 +124,31 @@ export class UebApp extends EventEmitter {
         }),
       };
     }
-    return { app: appSettingsView(this.cfg), production };
+    const relayCodes: Record<string, string> = {};
+    if (this.cfg.relayUrl && production) {
+      for (const f of production.feeds) relayCodes[f.id] = relayCode(this.cfg.relayUrl, this.relaySecret, f.id);
+    }
+    return { app: appSettingsView(this.cfg), production, relayCodes };
+  }
+
+  /** Geheimnis für die persönlichen Relay-Codes der Runner. */
+  get relaySecret(): string {
+    this.secret ??= relaySecret(this.cfg.relayToken);
+    return this.secret;
+  }
+
+  /** Darf diese Anfrage Split-Daten für den Feed melden? Persönlicher Code oder (im Heimnetz) der Regie-Token. */
+  relayAllowed(feedId: string, token: string | undefined, local: boolean): boolean {
+    if (tokenMatches(this.relaySecret, feedId, token)) return true;
+    if (this.cfg.relayToken) return token === this.cfg.relayToken;
+    return local;
   }
 
   async saveAppSettings(patch: AppSettingsPatch): Promise<void> {
     const before = this.cfg;
     const next = mergeAppSettings(before, patch, this.opts.settingsFile ?? SETTINGS_FILE);
     this.cfg = next;
+    if (next.relayToken !== before.relayToken) this.secret = null;
     const obsChanged = next.obsUrl !== before.obsUrl || next.obsPassword !== before.obsPassword;
     if (next.publicUrl !== before.publicUrl && this.active) this.activate(this.active.config.id);
     this.active?.addLog('einstellungen', 'App-Einstellungen gespeichert');
