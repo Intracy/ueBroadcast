@@ -96,6 +96,15 @@ export function createHttpServer(app: UebApp): Server {
     try {
       if (path === '/api/state' && req.method === 'GET') return sendJson(res, 200, app.getState());
       if (path === '/api/health') return sendJson(res, 200, { ok: true });
+      // Profilbilder der Runner (von Twitch geladen, im Datenordner abgelegt)
+      const avatarMatch = req.method === 'GET' ? path.match(/^\/avatars\/([a-z0-9_]{3,25})$/i) : null;
+      if (avatarMatch) {
+        const f = app.avatars.file(avatarMatch[1]);
+        if (!f) return sendJson(res, 404, { error: 'Kein Profilbild' });
+        res.writeHead(200, { 'Content-Type': f.mime, 'Cache-Control': 'public, max-age=86400' });
+        res.end(readFileSync(f.path));
+        return;
+      }
       if (path === '/api/settings' && req.method === 'GET') return sendJson(res, 200, app.getSettings());
       if (path === '/api/obs/scenes' && req.method === 'GET') {
         if (!app.obs.active) return sendJson(res, 409, { error: 'OBS ist nicht verbunden' });

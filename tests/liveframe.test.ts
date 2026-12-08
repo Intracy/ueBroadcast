@@ -13,6 +13,7 @@ const feed = (extra: Partial<FeedState>): FeedState => ({
   inPreview: false,
   lastProgramAt: null,
   mic: null,
+  avatar: null,
   ...extra,
 });
 

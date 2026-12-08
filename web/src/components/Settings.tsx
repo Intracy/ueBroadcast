@@ -11,7 +11,8 @@ import type {
 import { ingestAddresses, nextFeedId } from '../../../shared/settings';
 import { newStreamId, streamIdOf, vdoLinks, type VdoLinks } from '../../../shared/vdoNinja';
 import { formatDuration, parseDuration } from '../../../shared/format';
-import { apiRequest, pushToast, send } from '../api';
+import { apiRequest, pushToast, send, useStore } from '../api';
+import { Avatar } from './Avatar';
 import { Toggle } from './bits';
 import { Icon, type IconName } from '../theme/Icon';
 
@@ -402,6 +403,7 @@ function FeedForm({
     onChange({ sourceKind: 'browser', sourceUrl: l.gameView, micUrl: l.micView, previewUrl: '', ingestPath: '' });
   };
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const liveAvatar = useStore().state?.production?.feeds.find((f) => f.id === feed.id)?.avatar ?? null;
   const [pbText, setPbText] = useState(typeof feed.meta.pbMs === 'number' ? formatDuration(feed.meta.pbMs) : '');
   const meta = (key: string) => (typeof feed.meta[key] === 'string' ? (feed.meta[key] as string) : '');
   const setMeta = (key: string, value: unknown) => {
@@ -474,6 +476,26 @@ function FeedForm({
               onChange={(e) => setMeta('twitch', e.target.value)}
               placeholder="kanalname"
             />
+            <span className="avatar-row">
+              <Avatar src={liveAvatar} className="settings-avatar" />
+              <small>
+                {liveAvatar
+                  ? 'Profilbild steht neben dem Namen in Szenen und Tabelle.'
+                  : meta('twitch')
+                    ? 'Profilbild wird nach dem Speichern von Twitch geladen.'
+                    : 'Kanalname wie in der Twitch-Adresse – dann kommt das Profilbild in die Szenen.'}
+              </small>
+              {!isNew && meta('twitch') && (
+                <button
+                  type="button"
+                  className="btn ghost small"
+                  onClick={() => send('avatars.refresh', { feedId: feed.id })}
+                  title="Profilbild jetzt neu von Twitch holen"
+                >
+                  <Icon name="refresh" /> Neu laden
+                </button>
+              )}
+            </span>
           </label>
           <label className="field" htmlFor={fid('discord')}>
             <span>Discord / Kontakt</span>

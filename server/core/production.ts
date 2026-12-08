@@ -15,7 +15,7 @@ import type {
   LogEntry,
   ProductionState,
 } from '../../shared/types';
-import type { ProductionConfig } from './config';
+import type { FeedConfig, ProductionConfig } from './config';
 import { DATA_DIR } from './config';
 import { needsPlayer } from '../../shared/streamUrl';
 import { MIC_MODES, openMics, type MicMode } from '../../shared/mics';
@@ -35,6 +35,8 @@ export interface ProductionDeps {
   publicUrl: string;
   now?: () => number;
   persist?: boolean;
+  /** Adresse des Profilbilds eines Feeds (Twitch), null = keins */
+  avatarUrl?: (feed: FeedConfig) => string | null;
 }
 
 interface Persisted {
@@ -111,6 +113,7 @@ export class Production extends EventEmitter {
       inPreview: false,
       lastProgramAt: null,
       mic: f.mic?.url ? { mode: 'auto' as MicMode, open: false } : null,
+      avatar: deps.avatarUrl?.(f) ?? null,
     }));
     const defaultLayout = this.layoutById(config.defaultLayout ?? 'featured') ?? this.layouts[0];
     this.preview = emptyComposition(defaultLayout);
@@ -134,6 +137,20 @@ export class Production extends EventEmitter {
     this.restore();
     this.refreshFeedFlags();
     this.updateMicFlags();
+  }
+
+  /** Profilbilder neu zuordnen (nachdem der Server welche geladen hat). */
+  refreshAvatars(): void {
+    let changed = false;
+    for (const f of this.feeds) {
+      const cfg = this.config.feeds.find((c) => c.id === f.id);
+      const avatar = (cfg && this.deps.avatarUrl?.(cfg)) ?? null;
+      if (avatar !== f.avatar) {
+        f.avatar = avatar;
+        changed = true;
+      }
+    }
+    if (changed) this.changed();
   }
 
   // ---------------------------------------------------------------- Lifecycle

@@ -19,6 +19,8 @@ export interface FeedState {
   lastProgramAt: number | null;
   /** Getrennter Mikrofon-Link des Runners (VDO.Ninja); null = keiner hinterlegt */
   mic: { mode: MicMode; open: boolean } | null;
+  /** Profilbild (Twitch) als Adresse auf diesem Server; null = keins */
+  avatar: string | null;
 }
 
 /** Slot in einem Layout, Koordinaten relativ zur Leinwand (0–1). */

@@ -85,6 +85,40 @@ body {
   font-weight: 800;
 }
 
+/* Profilbild der Runner (Twitch): klein und rund neben dem Namen, mit Verlaufsring */
+.avatar {
+  flex: none;
+  display: block;
+  border-radius: 50%;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.ov-avatar {
+  width: 1.55em;
+  height: 1.55em;
+  margin: -4px -4px -4px -6px;
+  box-shadow:
+    0 0 0 2px var(--ev-panel),
+    0 0 0 4px var(--ev-pink);
+}
+
+.ov-plate.compact .ov-avatar {
+  width: 1.45em;
+  height: 1.45em;
+  margin: -2px -2px -2px -4px;
+  box-shadow:
+    0 0 0 1.5px var(--ev-panel),
+    0 0 0 3px var(--ev-pink);
+}
+
+.ov-ticker-avatar {
+  width: 1.3em;
+  height: 1.3em;
+  align-self: center;
+  margin-right: -4px;
+}
+
 .ov-stat {
   color: var(--ev-gold);
   font-weight: 700;

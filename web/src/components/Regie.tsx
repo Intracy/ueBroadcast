@@ -7,6 +7,7 @@ import { Multiview } from './Multiview';
 import { Alerts, Radar } from './Radar';
 import { ToolsPanel } from './ToolsPanel';
 import { formatUi } from '../formats';
+import { withAvatars } from '../formats/board';
 import { Icon } from '../theme/Icon';
 
 const LIVE_MONITORS_KEY = 'ueb.liveMonitors';
@@ -38,7 +39,7 @@ export function Regie({ state, production, offset }: Props) {
   const previewLayout = production.layouts.find((l) => l.id === production.preview.layoutId);
   const programLayout = production.layouts.find((l) => l.id === production.program.layoutId);
   const hasBoard = !!formatUi(production.format).boardData;
-  const board = formatUi(production.format).boardData?.(production, now, offset) ?? null;
+  const board = withAvatars(formatUi(production.format).boardData?.(production, now, offset) ?? null, production.feeds);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(previewLayout?.slots[0]?.id ?? null);
   const [liveMonitors, setLiveMonitors] = useState<{ preview: boolean; program: boolean }>(loadLiveMonitors);
   const toggleLive = (kind: 'preview' | 'program') =>

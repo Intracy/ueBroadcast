@@ -1,7 +1,9 @@
 import { EventEmitter } from 'node:events';
 import type { AppState, ProductionSummary } from '../../shared/types';
 import type { AppConfig, ProductionConfig } from './config';
-import { loadProductionConfigs, writeJsonFile } from './config';
+import { DATA_DIR, loadProductionConfigs, writeJsonFile } from './config';
+import { join } from 'node:path';
+import { AvatarStore, twitchLogin } from './avatars';
 import type { AppSettingsPatch, ProductionSettings, SettingsResponse } from '../../shared/settings';
 import {
   SETTINGS_FILE,
@@ -24,6 +26,7 @@ export const VERSION = '0.1.0';
 export class UebApp extends EventEmitter {
   readonly obs: ObsController;
   readonly twitch: TwitchClient;
+  readonly avatars: AvatarStore;
   configs: ProductionConfig[] = [];
   configErrors: string[] = [];
   configFiles = new Map<string, string>();
@@ -34,9 +37,19 @@ export class UebApp extends EventEmitter {
 
   constructor(
     public cfg: AppConfig,
-    private readonly opts: { productionsDir?: string; persist?: boolean; settingsFile?: string } = {},
+    private readonly opts: {
+      productionsDir?: string;
+      persist?: boolean;
+      settingsFile?: string;
+      avatars?: AvatarStore;
+    } = {},
   ) {
     super();
+    // Ohne Speichern (Tests) auch nichts aus dem Netz laden
+    this.avatars =
+      opts.avatars ?? new AvatarStore(join(DATA_DIR, 'avatars'), opts.persist === false ? null : undefined);
+    this.avatars.on('change', () => this.active?.refreshAvatars());
+    this.avatars.on('log', (text: string) => this.active?.addLog('system', text));
     this.obs = new ObsController(cfg.obsUrl, cfg.obsPassword);
     this.twitch = new TwitchClient(cfg.twitch);
     this.obs.on('status', () => this.emit('change'));
@@ -94,12 +107,22 @@ export class UebApp extends EventEmitter {
       twitch: this.twitch,
       publicUrl: this.cfg.publicUrl,
       persist: this.opts.persist,
+      avatarUrl: (f) => this.avatars.url(twitchLogin(f.meta?.twitch)),
     });
     prod.on('change', () => this.emit('change'));
     this.active = prod;
     prod.start();
     void prod.syncObs();
+    this.avatars.ensure(this.twitchLogins(config));
     this.emit('change');
+  }
+
+  /** Twitch-Kanäle der Feeds (für die Profilbilder). */
+  private twitchLogins(config: ProductionConfig, feedId?: string): string[] {
+    return config.feeds
+      .filter((f) => !feedId || f.id === feedId)
+      .map((f) => twitchLogin(f.meta?.twitch))
+      .filter((l): l is string => !!l);
   }
 
   // ---------------------------------------------------------------- Einstellungen
@@ -266,6 +289,16 @@ export class UebApp extends EventEmitter {
       case 'simulation.set':
         await this.setSimulation(!!p.enabled);
         return;
+      case 'avatars.refresh': {
+        // Profilbilder sofort neu von Twitch holen (alle oder nur ein Feed)
+        if (!this.active) throw new ActionError('Keine Produktion aktiv');
+        const logins = this.twitchLogins(this.active.config, typeof p.feedId === 'string' ? p.feedId : undefined);
+        if (!logins.length) throw new ActionError('Kein gültiger Twitch-Kanal eingetragen');
+        this.avatars.ensure(logins, true);
+        await this.avatars.settled();
+        this.active.refreshAvatars();
+        return;
+      }
     }
     if (!this.active) throw new ActionError('Keine Produktion aktiv');
     await this.active.handleAction(action, payload);

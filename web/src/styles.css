@@ -2992,3 +2992,35 @@ tr.phase-finished td:first-child {
   padding: 0 12px;
   font: var(--md-sys-typescale-label-medium);
 }
+
+/* Profilbilder der Runner (Twitch) */
+.avatar {
+  flex: none;
+  display: block;
+  border-radius: 50%;
+  object-fit: cover;
+  background: rgb(255 255 255 / 0.08);
+}
+
+.tile-avatar {
+  width: 20px;
+  height: 20px;
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.5);
+}
+
+.settings-avatar {
+  width: 36px;
+  height: 36px;
+}
+
+.avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.avatar-row small {
+  flex: 1;
+  min-width: 0;
+}

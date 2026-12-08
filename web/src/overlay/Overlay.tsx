@@ -7,6 +7,8 @@ import { HOST_FEED_ID, TICKER_RESERVE, boardBand, hostOf, hostRect } from '../..
 import { BoardFull, BoardLower, BoardStrip } from './Boards';
 import { Backdrop } from './EventBackdrop';
 import { backdropSpots, coveredAreas } from './backdrop';
+import { withAvatars } from '../formats/board';
+import { Avatar } from '../components/Avatar';
 
 /**
  * Overlay als OBS-Browserquelle: 1920×1080, skaliert auf die Quellgröße.
@@ -49,7 +51,7 @@ function BoardOnly({ prod, now, offset }: { prod: ProductionState; now: number; 
 function BackgroundLayer({ prod, now, offset }: { prod: ProductionState; now: number; offset: number }) {
   const layout = prod.layouts.find((l) => l.id === prod.program.layoutId);
   const ui = formatUi(prod.format);
-  const board = ui.boardData?.(prod, now, offset) ?? null;
+  const board = withAvatars(ui.boardData?.(prod, now, offset) ?? null, prod.feeds);
   const g = prod.graphics;
   const tickerOn = g.ticker && !(g.boardFull && !!board) && tickerCandidates(prod).length > 0;
   const covered = coveredAreas({
@@ -71,7 +73,7 @@ function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: num
   const g = prod.graphics;
   const ui = formatUi(prod.format);
   const Board = ui.OverlayBoard;
-  const board = ui.boardData?.(prod, now, offset) ?? null;
+  const board = withAvatars(ui.boardData?.(prod, now, offset) ?? null, prod.feeds);
   const onAir = new Set(Object.values(prod.program.slots).filter((f): f is string => !!f));
   const host = hostOf(prod.program);
   const hostBox =
@@ -179,6 +181,7 @@ function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: num
                 maxWidth: `${slot.w * 1920 - (compact ? 16 : 28)}px`,
               }}
             >
+              <Avatar src={feed?.avatar} className="ov-avatar" />
               <span className="ov-name">{feed?.label}</span>
               {ins?.stats && <span className="ov-stat">{ins.stats}</span>}
               {t !== null && <span className="ov-time">{formatDuration(t)}</span>}
@@ -243,13 +246,14 @@ function tickerCandidates(prod: ProductionState): FeedInsight[] {
 }
 
 function Ticker({ prod, items }: { prod: ProductionState; items: FeedInsight[] }) {
-  const labels = new Map(prod.feeds.map((f) => [f.id, f.label]));
+  const feeds = new Map(prod.feeds.map((f) => [f.id, f]));
   return (
     <div className="ov-ticker">
       <span className="ov-ticker-label">Gleich spannend</span>
       {items.map((i) => (
         <span key={i.feedId} className="ov-ticker-item">
-          <strong>{labels.get(i.feedId)}</strong>
+          <Avatar src={feeds.get(i.feedId)?.avatar} className="ov-ticker-avatar" />
+          <strong>{feeds.get(i.feedId)?.label}</strong>
           {i.stats && <span>{i.stats}</span>}
           {viewerReason(i) && <em>{viewerReason(i)}</em>}
         </span>

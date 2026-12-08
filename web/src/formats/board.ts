@@ -27,6 +27,8 @@ export interface BoardRow {
   active: boolean;
   /** Spalten der Vollbild-Grafik */
   cells: Record<string, BoardCell>;
+  /** Profilbild des Runners */
+  avatar?: string | null;
 }
 
 export interface BoardData {
@@ -38,4 +40,15 @@ export interface BoardData {
   columns: BoardColumn[];
   rows: BoardRow[];
   footer?: string;
+}
+
+/** Profilbilder der Feeds an die Zeilen hängen (das Format kennt sie nicht). */
+export function withAvatars(
+  data: BoardData | null,
+  feeds: ReadonlyArray<{ id: string; avatar: string | null }>,
+): BoardData | null {
+  if (!data) return data;
+  const byId = new Map(feeds.map((f) => [f.id, f.avatar]));
+  if (![...byId.values()].some(Boolean)) return data;
+  return { ...data, rows: data.rows.map((r) => ({ ...r, avatar: r.avatar ?? byId.get(r.feedId) ?? null })) };
 }

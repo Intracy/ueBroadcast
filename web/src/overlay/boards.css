@@ -276,12 +276,53 @@
   place-items: center;
 }
 
+.ovb-name,
+.ovb-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .ovb-name {
   font-size: 23px;
   font-weight: 800;
   white-space: nowrap;
+}
+
+.ovb-name-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.ovb-name .ovb-dot,
+.ovb-name-cell .ovb-dot {
+  margin: 0;
+  flex: none;
+}
+
+.ovb-avatar {
+  width: 1.3em;
+  height: 1.3em;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.16);
+}
+
+.ovb-table .ovb-avatar {
+  width: 1.5em;
+  height: 1.5em;
+}
+
+.ovb-table tr.top1 .ovb-avatar {
+  box-shadow: 0 0 0 2px var(--ev-gold);
+}
+
+.ovb-table tr.top2 .ovb-avatar {
+  box-shadow: 0 0 0 2px var(--ev-orange);
+}
+
+.ovb-table tr.top3 .ovb-avatar {
+  box-shadow: 0 0 0 2px var(--ev-pink);
 }
 
 .ovb-value {

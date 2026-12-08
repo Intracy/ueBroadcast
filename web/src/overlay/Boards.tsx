@@ -3,6 +3,7 @@ import type { Rect } from '../../../shared/host';
 import type { Branding } from '../../../shared/types';
 import type { BoardData, BoardRow } from '../formats/board';
 import { Backdrop, RankBadge } from './EventBackdrop';
+import { Avatar } from '../components/Avatar';
 import './boards.css';
 
 /** Kompakte Karte eines Runners für Band und Lower Third. */
@@ -14,7 +15,8 @@ function BoardCard({ row, onAir }: { row: BoardRow; onAir: boolean }) {
       </span>
       <span className="ovb-name">
         {row.active && <i className="ovb-dot" aria-hidden />}
-        {row.name}
+        <Avatar src={row.avatar} className="ovb-avatar" />
+        <span className="ovb-name-text">{row.name}</span>
       </span>
       <span className={`ovb-value ${row.value === '–' ? 'none' : ''}`}>{row.value}</span>
       <span className="ovb-detail">{row.detail}</span>
@@ -158,8 +160,11 @@ export function BoardFull({
                     <RankBadge rank={row.rank} size={dense ? 'sm' : 'md'} />
                   </td>
                   <td className="name">
-                    {row.active && <i className="ovb-dot" aria-hidden />}
-                    {row.name}
+                    <span className="ovb-name-cell">
+                      {row.active && <i className="ovb-dot" aria-hidden />}
+                      <Avatar src={row.avatar} className="ovb-avatar" />
+                      <span className="ovb-name-text">{row.name}</span>
+                    </span>
                   </td>
                   <td className={`num value ${row.value === '–' ? 'none' : ''}`}>{row.value}</td>
                   {data.columns.map((c) => {

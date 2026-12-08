@@ -6,6 +6,7 @@ import { LiveFeed, canShowLive } from './LiveFrame';
 import { CamVideo, startCam, useCommentaryCam } from './CommentaryCam';
 import { HOST_FEED_ID, hostOf } from '../../../shared/host';
 import { nextMicMode, type MicMode } from '../../../shared/mics';
+import { Avatar } from './Avatar';
 import { Icon } from '../theme/Icon';
 
 const MIC_LABEL: Record<MicMode, string> = { auto: 'Auto', on: 'An', off: 'Aus' };
@@ -176,6 +177,7 @@ function FeedTile({
       <div className="tile-top">
         {hotkey && <kbd>{hotkey}</kbd>}
         <i className={`dot ${feed.status}`} title={feed.status} />
+        <Avatar src={feed.avatar} className="tile-avatar" />
         <strong>{feed.label}</strong>
         <ScoreBadge insight={insight} />
         <MicButton feed={feed} compact />
