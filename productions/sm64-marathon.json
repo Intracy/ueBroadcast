@@ -9,7 +9,9 @@
     "logo": "/branding/70star/logo.webp",
     "partnerLogo": "/branding/70star/uemedia.svg",
     "pauseTitle": "Pause",
-    "pauseText": "es geht gleich weiter!"
+    "pauseText": "es geht gleich weiter!",
+    "stinger": "/branding/70star/stinger.webm",
+    "stingerCutMs": 800
   },
   "feeds": [
     {

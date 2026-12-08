@@ -405,14 +405,26 @@ export class ObsController extends EventEmitter {
         sceneName: SCENE_A,
         inputName: OVERLAY_INPUT,
         inputKind: 'browser_source',
-        inputSettings: { url: this.spec.overlayUrl, width: this.canvas.width, height: this.canvas.height },
+        inputSettings: {
+          url: this.spec.overlayUrl,
+          width: this.canvas.width,
+          height: this.canvas.height,
+          // Ton des Overlays (Stinger) über den OBS-Mixer
+          reroute_audio: true,
+        },
         sceneItemEnabled: true,
       });
       notes.push('Overlay-Browserquelle angelegt');
     } else {
       await this.call('SetInputSettings', {
         inputName: OVERLAY_INPUT,
-        inputSettings: { url: this.spec.overlayUrl, width: this.canvas.width, height: this.canvas.height },
+        inputSettings: {
+          url: this.spec.overlayUrl,
+          width: this.canvas.width,
+          height: this.canvas.height,
+          // Ton des Overlays (Stinger) über den OBS-Mixer
+          reroute_audio: true,
+        },
       });
     }
     await ensureInScenes(OVERLAY_INPUT, true);

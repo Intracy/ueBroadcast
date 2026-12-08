@@ -3222,3 +3222,26 @@ tr.phase-finished td:first-child {
   height: 1.5em;
   box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.5);
 }
+
+.stinger-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--md-sys-color-surface-container-high);
+  font: var(--md-sys-typescale-label-large);
+  cursor: pointer;
+  user-select: none;
+}
+
+.stinger-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+}
+
+.take.stinger-running {
+  opacity: 0.75;
+}

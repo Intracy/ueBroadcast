@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import type { FeedInsight, ProductionState } from '../../../shared/types';
+import { useEffect, useRef, useState } from 'react';
+import type { FeedInsight, ProductionState, StingerPlay } from '../../../shared/types';
 import { formatDelta, timerValue, formatDuration } from '../../../shared/format';
 import { useNow, useStore } from '../api';
 import { formatUi } from '../formats';
@@ -237,6 +237,8 @@ function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: num
       </div>
 
       {tickerItems.length > 0 && <Ticker prod={prod} items={tickerItems} />}
+
+      {prod.branding.stinger && <StingerLayer src={prod.branding.stinger} play={prod.stingerPlay} offset={offset} />}
     </>
   );
 }
@@ -270,4 +272,39 @@ function Ticker({ prod, items }: { prod: ProductionState; items: FeedInsight[] }
 /** Gründe, die für Zuschauer interessant sind (Regie-interne wie „nicht im Bild“ fallen weg). */
 function viewerReason(i: FeedInsight): string | undefined {
   return i.reasons.find((r) => !/nicht (im Bild|gezeigt)/.test(r));
+}
+
+/**
+ * Stinger-Transition: Das Video liegt vorgeladen bereit und spielt, sobald die Regie einen Take mit Stinger
+ * auslöst. Kommt das Signal verspätet an, springt das Video an die passende Stelle, damit der Schnitt
+ * (Server) und die verdeckte Phase (Video) zusammenpassen.
+ */
+function StingerLayer({ src, play, offset }: { src: string; play: StingerPlay | null; offset: number }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [visible, setVisible] = useState(false);
+  const lastId = useRef<number | null>(null);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || !play || play.id === lastId.current) return;
+    lastId.current = play.id;
+    const late = (Date.now() + offset - play.at) / 1000;
+    if (late > play.cutMs / 1000 + 1.5) return; // viel zu spät (z. B. Overlay neu geladen): nicht mehr zeigen
+    v.currentTime = late > 0.12 ? late : 0;
+    setVisible(true);
+    void v.play().catch(() => {
+      // Ohne Ton erlaubt der Browser das Abspielen immer
+      v.muted = true;
+      void v.play().catch(() => setVisible(false));
+    });
+  }, [play, offset]);
+  return (
+    <video
+      ref={ref}
+      className={`ov-stinger ${visible ? 'show' : ''}`}
+      src={src}
+      preload="auto"
+      playsInline
+      onEnded={() => setVisible(false)}
+    />
+  );
 }

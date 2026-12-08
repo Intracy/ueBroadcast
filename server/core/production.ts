@@ -14,6 +14,7 @@ import type {
   LayoutDef,
   LogEntry,
   ProductionState,
+  StingerPlay,
 } from '../../shared/types';
 import type { FeedConfig, ProductionConfig } from './config';
 import { DATA_DIR } from './config';
@@ -49,6 +50,7 @@ interface Persisted {
   log?: LogEntry[];
   lastProgramAt?: Record<string, number>;
   micModes?: Record<string, MicMode>;
+  stingerTake?: boolean;
   format?: unknown;
 }
 
@@ -90,6 +92,9 @@ export class Production extends EventEmitter {
   private saveTimer: NodeJS.Timeout | null = null;
   private alertSeq = 0;
   private takeInFlight: Promise<void> = Promise.resolve();
+  private stingerTake = false;
+  private stingerPlay: StingerPlay | null = null;
+  private stingerSeq = 0;
 
   constructor(
     config: ProductionConfig,
@@ -289,7 +294,33 @@ export class Production extends EventEmitter {
       formatState: this.format.getState(),
       commentary: this.commentary,
       branding: this.config.branding ?? {},
+      stingerTake: this.stingerTake && !!this.config.branding?.stinger,
+      stingerPlay: this.stingerPlay,
     };
+  }
+
+  /**
+   * Take mit Stinger: Das Overlay spielt das Video, sobald es das Bild verdeckt, wird umgeschnitten
+   * (Programm und Namensschilder wechseln im selben Moment).
+   */
+  private async stingerTakeNow(comp: Composition): Promise<void> {
+    if (this.stingerPlay) throw new ActionError('Der Stinger läuft noch');
+    const cutMs = this.config.branding?.stingerCutMs ?? 800;
+    const play: StingerPlay = { id: ++this.stingerSeq, at: this.now(), cutMs };
+    this.stingerPlay = play;
+    this.changed();
+    try {
+      await new Promise((r) => setTimeout(r, cutMs));
+      await this.take(comp, 'Take mit Stinger');
+    } finally {
+      // Video läuft gut 4 s; danach ist der nächste Stinger frei
+      setTimeout(() => {
+        if (this.stingerPlay?.id === play.id) {
+          this.stingerPlay = null;
+          this.changed();
+        }
+      }, 3500);
+    }
   }
 
   getLog(): LogEntry[] {
@@ -617,7 +648,12 @@ export class Production extends EventEmitter {
         this.preview = structuredClone(this.program);
         break;
       case 'take':
-        await this.take(this.preview, 'Take');
+        if (this.stingerTake && this.config.branding?.stinger) await this.stingerTakeNow(structuredClone(this.preview));
+        else await this.take(this.preview, 'Take');
+        break;
+      case 'stinger.enabled':
+        this.stingerTake = !!p.enabled;
+        this.addLog('graphics', this.stingerTake ? 'Take mit Stinger-Transition' : 'Take ohne Stinger');
         break;
       case 'cut': {
         // Direktschnitt eines Feeds in den Hauptslot des aktuellen Programms
@@ -773,6 +809,7 @@ export class Production extends EventEmitter {
       preview: this.preview,
       program: this.program,
       audioFollow: this.audioFollow,
+      stingerTake: this.stingerTake,
       autopilot: this.autopilot,
       autopilotLayoutId: this.autopilotLayoutId,
       graphics: this.graphics,
@@ -815,6 +852,7 @@ export class Production extends EventEmitter {
       if (preview) this.preview = preview;
       if (program) this.program = program;
       if (typeof data.audioFollow === 'boolean') this.audioFollow = data.audioFollow;
+      if (typeof data.stingerTake === 'boolean') this.stingerTake = data.stingerTake;
       for (const [id, mode] of Object.entries(data.micModes ?? {})) {
         if (MIC_MODES.includes(mode) && mode !== 'auto' && this.feeds.some((f) => f.id === id && f.mic))
           this.micModes.set(id, mode);

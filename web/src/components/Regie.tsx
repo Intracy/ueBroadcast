@@ -153,9 +153,24 @@ export function Regie({ state, production, offset }: Props) {
             onToggleLive={() => toggleLive('preview')}
           />
           <div className="take-col">
-            <button className="take" onClick={() => send('take')} title="Enter oder Leertaste">
+            {production.branding.stinger && (
+              <label className="stinger-toggle" title="Take mit dem Stinger-Video als Übergang">
+                <input
+                  type="checkbox"
+                  checked={production.stingerTake}
+                  onChange={(e) => send('stinger.enabled', { enabled: e.target.checked })}
+                />
+                Transition mit Stinger
+              </label>
+            )}
+            <button
+              className={`take ${production.stingerPlay ? 'stinger-running' : ''}`}
+              onClick={() => send('take')}
+              disabled={!!production.stingerPlay}
+              title="Enter oder Leertaste"
+            >
               <Icon name="play_arrow" filled size={32} />
-              TAKE
+              {production.stingerPlay ? 'STINGER' : 'TAKE'}
             </button>
             <button className="btn ghost small" onClick={() => send('preview.fromProgram')}>
               <Icon name="arrow_back" size={18} />

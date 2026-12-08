@@ -28,6 +28,21 @@ function make(config: Partial<ProductionConfig> = {}) {
 }
 
 describe('Produktion', () => {
+  it('schneidet beim Take mit Stinger erst um, wenn das Video das Bild verdeckt', async () => {
+    const p = make({ branding: { stinger: '/s.webm', stingerCutMs: 60 } });
+    await p.handleAction('stinger.enabled', { enabled: true });
+    await p.handleAction('preview.layout', { layoutId: 'duo' });
+    const before = p.getState().program.layoutId;
+    const take = p.handleAction('take', {});
+    await new Promise((r) => setTimeout(r, 20));
+    expect(p.getState().stingerPlay).toMatchObject({ cutMs: 60 });
+    expect(p.getState().program.layoutId).toBe(before);
+    await expect(p.handleAction('take', {})).rejects.toThrow(/Stinger läuft noch/);
+    await take;
+    expect(p.getState().program.layoutId).toBe('duo');
+    expect(p.getLog().some((l) => l.text.startsWith('Take mit Stinger'))).toBe(true);
+  });
+
   it('merkt sich Meldungen des Split-Relays samt Lebenszeichen ohne LiveSplit', () => {
     const p = make({ simulation: { enabled: false } });
     const relayOf = () => p.getState().feeds.find((f) => f.id === 'r2')?.relay;

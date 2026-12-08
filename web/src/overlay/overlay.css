@@ -523,3 +523,19 @@ body {
 .ov-lower.raised {
   bottom: 300px;
 }
+
+/* Stinger-Transition: über allem, nur während des Abspielens sichtbar */
+.ov-stinger {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 50;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.ov-stinger.show {
+  visibility: visible;
+}

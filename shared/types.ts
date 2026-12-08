@@ -163,6 +163,17 @@ export interface Branding {
   pauseTitle?: string;
   /** Zusatz auf dem Pausenbild, z. B. „es geht gleich weiter!“ */
   pauseText?: string;
+  /** Stinger-Video (WebM mit Alpha) für den Take mit Transition */
+  stinger?: string;
+  /** Ab wann (ms) der Stinger das Bild verdeckt – dann wird umgeschnitten (Standard 800) */
+  stingerCutMs?: number;
+}
+
+/** Laufender Stinger: Overlay spielt das Video ab `at` (Server-Zeit) */
+export interface StingerPlay {
+  id: number;
+  at: number;
+  cutMs: number;
 }
 
 export interface ProductionState {
@@ -187,6 +198,9 @@ export interface ProductionState {
   formatState: unknown;
   commentary: CommentaryInfo | null;
   branding: Branding;
+  /** Take mit Stinger-Transition (Haken über dem Take-Knopf) */
+  stingerTake: boolean;
+  stingerPlay: StingerPlay | null;
 }
 
 export interface AppState {
