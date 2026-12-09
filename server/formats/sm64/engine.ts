@@ -61,6 +61,8 @@ export class Sm64Engine {
   /** Alle gewerteten (abgeschlossenen) Runs in Meldungs-Reihenfolge */
   runs: Sm64Run[] = [];
   private runSeq = 0;
+  /** Simulation wurde frisch gestartet: keine Vorgeschichte mehr anlegen (auch nach Neustart) */
+  freshSimulation = false;
   private flags = new Map<string, RunFlags>();
 
   constructor(
@@ -113,6 +115,27 @@ export class Sm64Engine {
       r.totalStars = 0;
       r.lastFinishMs = null;
       r.lastFinishAt = null;
+    }
+  }
+
+  /** Alles auf Anfang: Statistik leer, kein laufender Run, Eventtag ab heute. PBs und Zielzeiten bleiben. */
+  resetAll(): void {
+    this.resetStats();
+    this.flags.clear();
+    this.runSeq = 0;
+    const now = this.ctx.now();
+    this.day = localDay(now);
+    for (const r of this.runners) {
+      Object.assign(r, {
+        phase: 'idle',
+        splitIndex: 0,
+        splitName: this.splits[0]?.name ?? null,
+        stars: 0,
+        currentMs: 0,
+        at: now,
+        rate: 1,
+        deltaMs: null,
+      });
     }
   }
 
@@ -588,6 +611,7 @@ export class Sm64Engine {
       day: this.day,
       scoring: this.scoring,
       runs: this.runs,
+      freshSimulation: this.freshSimulation || undefined,
     };
   }
 
@@ -599,7 +623,9 @@ export class Sm64Engine {
       scoring?: Sm64Scoring;
       category?: string;
       runs?: Sm64Run[];
+      freshSimulation?: boolean;
     };
+    if (d?.freshSimulation) this.freshSimulation = true;
     // Andere Kategorie (Zeiten, PBs und Sterne passen nicht): mit leerer Tabelle starten
     if ((d?.category ?? '70') !== this.category) {
       if (d?.scoring) this.scoring = d.scoring;

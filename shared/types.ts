@@ -27,6 +27,11 @@ export interface FeedState {
   offlineImage: string | null;
   /** Letzte Meldung des Split-Relays (Server-Zeit) und ob LiveSplit dabei erreichbar war; null = noch nie */
   relay: { at: number; livesplit: boolean } | null;
+  /**
+   * Kommt Bild vom Runner an? Browser-Links (VDO.Ninja) prüft die Regie im Hintergrund und meldet es;
+   * null = unbekannt (noch nicht geprüft). Nur zur Anzeige – Failover und Autopilot richten sich nach `status`.
+   */
+  video?: boolean | null;
 }
 
 /** Slot in einem Layout, Koordinaten relativ zur Leinwand (0–1). */
@@ -44,6 +49,8 @@ export interface LayoutDef {
   /** Tastenkürzel in der Regie (ein Zeichen) */
   hotkey?: string;
   slots: SlotDef[];
+  /** Slot, in dem die Kommentar-Kamera fest liegt (lässt sich nicht neu belegen) */
+  hostSlot?: string;
 }
 
 /** Belegung eines Layouts: Slot-ID → Feed-ID */

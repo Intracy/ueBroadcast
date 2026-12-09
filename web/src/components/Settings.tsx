@@ -1122,8 +1122,7 @@ function ProductionTab({
               hint="Solange die Kommentatoren sprechen, werden Spielton und Runner-Mikros automatisch leiser."
             />
             <small className="muted">
-              Der Ton der Kommentar-Szene ist zu hören, solange der Kommentar im Programm ist (Overlay oder Vollbild),
-              sonst stumm.
+              Der Ton der Kommentar-Szene ist in jeder Szene zu hören, nur in Starting Soon und Pause stumm.
             </small>
           </>
         )}

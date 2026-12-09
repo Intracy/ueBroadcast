@@ -4,9 +4,10 @@ import { formatDelta, formatDuration, parseDuration, timerValue } from '../../..
 import { send } from '../../api';
 import { DeltaText } from '../../components/bits';
 import type { FormatPanelProps } from '..';
-import type { ProductionState } from '../../../../shared/types';
+import type { FeedState, ProductionState } from '../../../../shared/types';
 import type { BoardColumn, BoardData, BoardRow, BoardTone } from '../board';
 import { RankBadge } from '../../overlay/EventBackdrop';
+import { Dialog } from '../../components/Dialog';
 import { progressLabel } from '../../../../shared/sm64Categories';
 import { formatDeviation, formatPoints, formatRate } from '../../../../shared/sm64Score';
 import type { Sm64LeaderboardRow, Sm64RunView } from '../../../../shared/sm64';
@@ -33,13 +34,23 @@ const PHASE_LABEL: Record<Sm64Runner['phase'], string> = {
   reset: 'Reset',
 };
 
-export function sm64TileDetail(formatState: unknown, feedId: string): string | null {
+/** Kein Bild vom Runner (VDO.Ninja meldet nichts bzw. Feed weg) und noch kein Run: „offline“ statt „wartet“. */
+export function runnerOffline(r: Sm64Runner | undefined, feed: FeedState | undefined): boolean {
+  return !!r && r.phase === 'idle' && (feed?.video === false || feed?.status === 'offline');
+}
+
+/** Status-Text des Runners; „wartet“ nur, wenn Bild da ist, aber LiveSplit fehlt oder noch kein Run läuft. */
+export function phaseLabel(r: Sm64Runner, feed: FeedState | undefined): string {
+  return runnerOffline(r, feed) ? 'offline' : PHASE_LABEL[r.phase];
+}
+
+export function sm64TileDetail(formatState: unknown, feedId: string, feed?: FeedState): string | null {
   const s = formatState as Sm64State;
   const r = s?.runners?.find((x) => x.feedId === feedId);
   if (!r) return null;
   if (r.phase === 'running' || r.phase === 'paused') return r.splitName;
   if (r.phase === 'finished') return `Ziel ${formatDuration(r.lastFinishMs, true)}`;
-  return PHASE_LABEL[r.phase];
+  return phaseLabel(r, feed);
 }
 
 function runnerTimer(r: Sm64Runner) {
@@ -48,8 +59,22 @@ function runnerTimer(r: Sm64Runner) {
 
 export function Sm64Panel({ production, now, offset }: FormatPanelProps) {
   const s = production.formatState as Sm64State;
+  const [freshAsk, setFreshAsk] = useState(false);
   return (
     <div className="sm64">
+      <Dialog
+        open={freshAsk}
+        icon="warning"
+        tone="danger"
+        headline="Simulation frisch starten?"
+        confirmLabel="Neu starten"
+        onConfirm={() => send('format.simulation.fresh')}
+        onClose={() => setFreshAsk(false)}
+      >
+        Alle simulierten Runs, Punkte und Statistiken werden gelöscht. Danach beginnen alle Runner bei 0 – jeder mit
+        eigener Spielweise (schnell und riskant, konstant, Grinder, wackelig, mit langen Pausen, Spätstarter). Der
+        Live-Betrieb ist davon nicht betroffen.
+      </Dialog>
       <div className="sm64-head">
         {s.category && (
           <span className="pill" title="Kategorie – in den Einstellungen änderbar">
@@ -73,6 +98,11 @@ export function Sm64Panel({ production, now, offset }: FormatPanelProps) {
         )}
         <span className="muted small">Eventtag {s.day}</span>
         {s.simulationSpeed && <span className="pill warn">Simulation × {s.simulationSpeed}</span>}
+        {s.simulationSpeed && (
+          <button className="mini" onClick={() => setFreshAsk(true)} title="Simulation bei 0 neu beginnen">
+            Simulation neu starten
+          </button>
+        )}
       </div>
       <div className={`sm64-grid ${s.scoring === 'score' ? 'stacked' : ''}`}>
         {s.scoring === 'score' ? (
@@ -119,6 +149,7 @@ export function Sm64Panel({ production, now, offset }: FormatPanelProps) {
               <RunnerRow
                 key={r.feedId}
                 r={r}
+                feed={production.feeds.find((f) => f.id === r.feedId)}
                 goal={s.goalStars}
                 splitCount={s.splits.length}
                 now={now}
@@ -215,7 +246,10 @@ function RunList({ state }: { state: Sm64State }) {
   const runs = state.runs ?? [];
   const [feedId, setFeedId] = useState(state.runners[0]?.feedId ?? '');
   const [timeText, setTimeText] = useState('');
+  /** Filter der Liste: '' = alle Runner */
+  const [filter, setFilter] = useState('');
   const addMs = parseDuration(timeText);
+  const shown = filter ? runs.filter((r) => r.feedId === filter) : runs;
   return (
     <details className="sm64-runs">
       <summary>
@@ -251,8 +285,31 @@ function RunList({ state }: { state: Sm64State }) {
         </button>
         <span className="muted small">zählt mit jetzigem Zeitpunkt</span>
       </form>
+      {runs.length > 0 && (
+        <div className="row sm64-run-filter">
+          <span className="small">Anzeigen:</span>
+          <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Runs nach Runner filtern">
+            <option value="">Alle Runner ({runs.length})</option>
+            {state.runners.map((r) => {
+              const n = runs.filter((x) => x.feedId === r.feedId).length;
+              return (
+                <option key={r.feedId} value={r.feedId}>
+                  {r.name} ({n})
+                </option>
+              );
+            })}
+          </select>
+          {filter && (
+            <button className="mini" type="button" onClick={() => setFilter('')}>
+              Filter aufheben
+            </button>
+          )}
+        </div>
+      )}
       {runs.length === 0 ? (
         <p className="muted small">Noch keine abgeschlossenen Runs.</p>
+      ) : shown.length === 0 ? (
+        <p className="muted small">Von diesem Runner gibt es noch keine gewerteten Runs.</p>
       ) : (
         <table className="data">
           <thead>
@@ -269,7 +326,7 @@ function RunList({ state }: { state: Sm64State }) {
             </tr>
           </thead>
           <tbody>
-            {runs.map((run) => (
+            {shown.map((run) => (
               <RunRow key={run.id} run={run} />
             ))}
           </tbody>
@@ -343,12 +400,14 @@ function RunRow({ run }: { run: Sm64RunView }) {
 
 function RunnerRow({
   r,
+  feed,
   goal,
   splitCount,
   now,
   offset,
 }: {
   r: Sm64Runner;
+  feed: FeedState | undefined;
   goal: number;
   splitCount: number;
   now: number;
@@ -368,7 +427,7 @@ function RunnerRow({
           </small>
         )}
       </td>
-      <td>{PHASE_LABEL[r.phase]}</td>
+      <td className={runnerOffline(r, feed) ? 'bad-text' : ''}>{phaseLabel(r, feed)}</td>
       <td className="split">{active ? r.splitName : '–'}</td>
       <td className="num">{progressLabel(r.stars, r.splitIndex, goal, splitCount).replace(' ★', '')}</td>
       <td className="num">{formatDuration(time)}</td>
@@ -463,7 +522,8 @@ export function sm64BoardData(production: ProductionState, now: number, offset: 
   const s = production.formatState as Sm64State | null;
   if (!s?.leaderboard?.length) return null;
   const runners = new Map(s.runners.map((r) => [r.feedId, r]));
-  if (s.scoring === 'score') return scoreBoardData(s, now, offset);
+  const feeds = new Map(production.feeds.map((f) => [f.id, f]));
+  if (s.scoring === 'score') return scoreBoardData(s, now, offset, feeds);
   const columns: BoardColumn[] = [
     { key: 'status', label: 'Status' },
     { key: 'stars', label: s.goalStars >= 16 ? 'Sterne' : 'Fortschritt', numeric: true },
@@ -481,24 +541,28 @@ export function sm64BoardData(production: ProductionState, now: number, offset: 
     const r = runners.get(row.feedId);
     const active = !!r && (r.phase === 'running' || r.phase === 'paused');
     const time = r && r.phase !== 'idle' && r.phase !== 'reset' ? timerValue(runnerTimer(r), now, offset) : null;
+    const feed = feeds.get(row.feedId);
+    const offline = runnerOffline(r, feed);
     const detail = !r
       ? ''
       : active
         ? `${progressLabel(r.stars, r.splitIndex, s.goalStars, s.splits.length)} · ${formatDuration(time)}`
         : r.phase === 'finished'
           ? `Ziel ${formatDuration(r.lastFinishMs, true)}`
-          : PHASE_LABEL[r.phase];
+          : phaseLabel(r, feed);
     return {
       feedId: row.feedId,
       rank: row.rank,
       name: row.name,
       value: row.value,
       detail,
-      stars: r ? progressLabel(r.stars, r.splitIndex, s.goalStars, s.splits.length) : undefined,
+      // Vor dem ersten Run: Status statt „0/70 ★“
+      stars: r && r.phase !== 'idle' ? progressLabel(r.stars, r.splitIndex, s.goalStars, s.splits.length) : undefined,
+      offline,
       time: active ? formatDuration(time) : undefined,
       active,
       cells: {
-        status: { text: r ? PHASE_LABEL[r.phase] : '–', tone: active ? 'good' : 'muted' },
+        status: { text: r ? phaseLabel(r, feed) : '–', tone: offline ? 'bad' : active ? 'good' : 'muted' },
         stars: {
           text: r ? progressLabel(r.stars, r.splitIndex, s.goalStars, s.splits.length).replace(' ★', '') : '–',
           tone: 'accent',
@@ -533,7 +597,7 @@ export function sm64BoardData(production: ProductionState, now: number, offset: 
 const CLASS_TONE: Record<string, BoardTone> = { PRO: 'gold', CHALLENGER: 'silver', ROOKIE: 'bronze' };
 
 /** Score-Tabelle für Band, Vollbild-Grafik und Lower Third: Rang · Challenger · Klasse · Event-PB · Finishes · Punkte. */
-function scoreBoardData(s: Sm64State, now: number, offset: number): BoardData {
+function scoreBoardData(s: Sm64State, now: number, offset: number, feeds: Map<string, FeedState>): BoardData {
   const runners = new Map(s.runners.map((r) => [r.feedId, r]));
   const columns: BoardColumn[] = [
     { key: 'class', label: 'Klasse' },
@@ -547,20 +611,26 @@ function scoreBoardData(s: Sm64State, now: number, offset: number): BoardData {
     const active = !!r && (r.phase === 'running' || r.phase === 'paused');
     const time = r && active ? timerValue(runnerTimer(r), now, offset) : null;
     const x = row.score;
+    const feed = feeds.get(row.feedId);
+    const offline = runnerOffline(r, feed);
     const detail = active
       ? `${progressLabel(r!.stars, r!.splitIndex, s.goalStars, s.splits.length)} · ${formatDuration(time)}`
-      : x.bestMs !== null
-        ? `PB ${formatDuration(x.bestMs, true)} · ${x.finishes} ${x.finishes === 1 ? 'Finish' : 'Finishes'}`
-        : r
-          ? PHASE_LABEL[r.phase]
-          : '';
+      : r?.phase === 'idle'
+        ? phaseLabel(r, feed)
+        : x.bestMs !== null
+          ? `PB ${formatDuration(x.bestMs, true)} · ${x.finishes} ${x.finishes === 1 ? 'Finish' : 'Finishes'}`
+          : r
+            ? phaseLabel(r, feed)
+            : '';
     return {
       feedId: row.feedId,
       rank: row.rank,
       name: row.name,
       value: row.value,
       detail,
-      stars: r ? progressLabel(r.stars, r.splitIndex, s.goalStars, s.splits.length) : undefined,
+      // Vor dem ersten Run: Status statt „0/70 ★“
+      stars: r && r.phase !== 'idle' ? progressLabel(r.stars, r.splitIndex, s.goalStars, s.splits.length) : undefined,
+      offline,
       time: active ? formatDuration(time) : undefined,
       active,
       cells: {

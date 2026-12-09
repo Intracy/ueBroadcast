@@ -5,6 +5,7 @@ import { Regie } from './components/Regie';
 import { Toasts } from './components/Toasts';
 import { Settings } from './components/Settings';
 import { StatusPage } from './components/Status';
+import { FeedPresence } from './components/FeedPresence';
 
 export function App() {
   const { state, connected, offset } = useStore();
@@ -41,6 +42,7 @@ export function App() {
         {page === 'status' && <StatusPage production={state.production!} offset={offset} go={go} />}
         {page === 'regie' && <Regie state={state} production={state.production!} offset={offset} />}
       </div>
+      {state.production && <FeedPresence production={state.production} />}
       <Toasts />
     </div>
   );

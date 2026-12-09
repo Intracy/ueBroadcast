@@ -74,9 +74,27 @@ export function defaultLayouts(feedCount: number): LayoutDef[] {
         out.push({ id: `grid${n}`, name: `${n}er`, hotkey: GROUP_HOTKEYS[n], slots: gridSlots(n) });
       }
       out.push({ ...l, slots: gridSlots(feedCount) });
+      const withHost = hostCenterLayout(feedCount);
+      if (withHost) out.push(withHost);
     } else out.push(l);
   }
   return out;
+}
+
+/**
+ * „Alle + Kommentar“: die Kommentar-Kamera fest im mittleren Feld, alle Runner außen herum.
+ * Bei 8 Runnern ein volles 3×3-Raster, das die ganze Leinwand füllt.
+ */
+export function hostCenterLayout(feedCount: number): LayoutDef | null {
+  if (feedCount < 2) return null;
+  const slots = gridSlots(feedCount + 1);
+  const cols = Math.round(1 / slots[0].w);
+  const rows = Math.ceil(slots.length / cols);
+  // Mittleres Feld: mittlere Reihe, mittlere Spalte (bei gerader Anzahl die linke der beiden)
+  const center = Math.min(slots.length - 1, Math.floor((rows - 1) / 2) * cols + Math.floor((cols - 1) / 2));
+  let n = 0;
+  const named = slots.map((s, i) => (i === center ? { ...s, id: 'host' } : { ...s, id: `s${++n}` }));
+  return { id: 'grid-host', name: 'Alle + Kommentar', hotkey: 'u', slots: named, hostSlot: 'host' };
 }
 
 /** Tastenkürzel der Gruppen-Layouts (Zahlen sind für die Feeds belegt) */
@@ -86,7 +104,10 @@ const GROUP_HOTKEYS: Record<number, string> = { 5: 'a', 6: 's', 7: 'd', 8: 'f', 
 export const DEFAULT_LAYOUTS: LayoutDef[] = defaultLayouts(10);
 
 export function emptyComposition(layout: LayoutDef): Composition {
-  return { layoutId: layout.id, slots: Object.fromEntries(layout.slots.map((s) => [s.id, null])) };
+  return {
+    layoutId: layout.id,
+    slots: Object.fromEntries(layout.slots.map((s) => [s.id, s.id === layout.hostSlot ? HOST_FEED_ID : null])),
+  };
 }
 
 /**
@@ -94,12 +115,17 @@ export function emptyComposition(layout: LayoutDef): Composition {
  * in die neuen Slots – so bleibt der Hauptfeed beim Layoutwechsel im ersten Slot.
  */
 export function switchLayout(current: Composition, from: LayoutDef | undefined, to: LayoutDef): Composition {
-  const ordered = (from?.slots ?? []).map((s) => current.slots[s.id]).filter((f): f is string => !!f);
+  const ordered = (from?.slots ?? [])
+    .map((s) => current.slots[s.id])
+    .filter((f): f is string => !!f && !(to.hostSlot && f === HOST_FEED_ID));
   const next = emptyComposition(to);
-  to.slots.forEach((slot, i) => {
+  const free = to.slots.filter((s) => s.id !== to.hostSlot);
+  free.forEach((slot, i) => {
     next.slots[slot.id] = ordered[i] ?? null;
   });
   if (current.host) next.host = { ...current.host };
+  // Kommentar fest im Layout: kein zusätzliches Overlay
+  if (to.hostSlot && next.host?.mode === 'pip') next.host = { ...next.host, mode: 'off' };
   return next;
 }
 

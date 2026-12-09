@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import type { ProductionState } from '../../../shared/types';
+import type { FeedState, ProductionState } from '../../../shared/types';
 import { Sm64Board, Sm64Panel, sm64BoardData, sm64TileDetail } from './sm64/Sm64';
 import type { BoardData } from './board';
 import { MulticamPanel } from './multicam/Multicam';
@@ -19,7 +19,7 @@ export interface FormatUi {
   Panel?: ComponentType<FormatPanelProps>;
   panelTitle?: string;
   /** Zusatzzeile in der Multiview-Kachel */
-  tileDetail?: (formatState: unknown, feedId: string) => string | null;
+  tileDetail?: (formatState: unknown, feedId: string, feed?: FeedState) => string | null;
   /** Tabelle/Leaderboard im Overlay */
   OverlayBoard?: ComponentType<FormatPanelProps>;
   /** Tabellendaten für Band, Vollbild-Grafik und Lower Third */

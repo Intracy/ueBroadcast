@@ -84,9 +84,12 @@ export const sm64Format: FormatDefinition = {
     return {
       start() {
         // Simulation ohne bisherige Runs: Vorgeschichte anlegen, damit Score und Tabelle sofort Werte zeigen
-        if (simulator && engine.runs.length === 0) engine.seedRuns(demoHistory(runners, ctx.now()));
+        if (simulator && engine.runs.length === 0 && !engine.freshSimulation)
+          engine.seedRuns(demoHistory(runners, ctx.now()));
         if (simulator) {
-          simulator.warmStart();
+          // Frisch gestartete Simulation ohne Runs: wieder alle am Anfang, sonst mitten in den Runs weiter
+          if (engine.freshSimulation && engine.runs.length === 0) simulator.freshStart();
+          else simulator.warmStart();
           simulator.start();
         }
       },
@@ -152,6 +155,20 @@ export const sm64Format: FormatDefinition = {
           case 'runs.delete': {
             if (typeof p.id !== 'string') throw new ActionError('Parameter "id" fehlt');
             engine.deleteRun(p.id);
+            return;
+          }
+          case 'simulation.fresh': {
+            // Simulation neu: alle bei 0, jeder mit eigener Spielweise
+            if (!simulator) throw new ActionError('Nur im Simulationsmodus');
+            engine.resetAll();
+            engine.freshSimulation = true;
+            const profiles = simulator.freshStart();
+            ctx.log(
+              'sm64',
+              `Simulation frisch gestartet: ${profiles
+                .map((x) => `${engine.runner(x.feedId).name} (${x.profile})`)
+                .join(', ')}`,
+            );
             return;
           }
           case 'stats.reset':

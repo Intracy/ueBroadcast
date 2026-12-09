@@ -293,3 +293,30 @@ describe('Tabelle', () => {
     expect(second.value).toBe('–');
   });
 });
+
+describe('Simulation frisch starten', () => {
+  it('setzt alle auf 0 und gibt jedem Runner eine eigene Spielweise', () => {
+    const emitted: string[] = [];
+    const sim = new Sm64Simulator({
+      splits: DEFAULT_SPLITS,
+      runners: Array.from({ length: 6 }, (_, i) => ({ feedId: `r${i + 1}`, pbMs: 3_000_000 })),
+      speed: 1,
+      random: () => 0.5,
+      emit: (_id, snap) => emitted.push(snap.phase),
+    });
+    const profiles = sim.freshStart();
+    expect(new Set(profiles.map((p) => p.profile)).size).toBe(6);
+    expect(emitted.every((p) => p === 'NotRunning')).toBe(true);
+  });
+
+  it('Engine: resetAll löscht Runs und Fortschritt, PB bleibt', () => {
+    const { engine } = setup();
+    engine.applySnapshot('r1', { phase: 'Running', splitIndex: 0, currentMs: 0 }, 'relay');
+    engine.applySnapshot('r1', { phase: 'Ended', splitIndex: 17, currentMs: 3_100_000, finalMs: 3_100_000 }, 'relay');
+    engine.applySnapshot('r2', { phase: 'Running', splitIndex: 5, currentMs: 900_000 }, 'relay');
+    engine.resetAll();
+    expect(engine.runs).toHaveLength(0);
+    expect(engine.runner('r1')).toMatchObject({ finishedRuns: 0, totalStars: 0, pbMs: 3_000_000, phase: 'idle' });
+    expect(engine.runner('r2')).toMatchObject({ phase: 'idle', stars: 0, splitIndex: 0 });
+  });
+});

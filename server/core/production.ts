@@ -117,7 +117,10 @@ export class Production extends EventEmitter {
     super();
     this.config = config;
     this.now = deps.now ?? Date.now;
-    this.layouts = config.layouts?.length ? config.layouts : defaultLayouts(config.feeds.length);
+    this.layouts = (config.layouts?.length ? config.layouts : defaultLayouts(config.feeds.length)).filter(
+      // Layout mit fester Kommentar-Kamera nur, wenn eine Kommentar-Szene eingerichtet ist
+      (l) => !l.hostSlot || !!config.commentary?.obsScene,
+    );
     this.simulation = config.simulation?.enabled ?? deps.obs.status.mode === 'simulation';
     this.autopilotLayoutId = config.autopilot?.layoutId ?? 'featured';
     this.feeds = config.feeds.map((f) => ({
@@ -200,6 +203,7 @@ export class Production extends EventEmitter {
       commentaryScene: this.commentary?.obsScene ?? null,
     });
     this.timers.push(setInterval(() => void this.pollFeeds(), 3000));
+    this.timers.push(setInterval(() => this.expirePresence(), 10_000));
     this.timers.push(setInterval(() => this.autopilotTick(), 2000));
     this.timers.push(setInterval(() => this.emit('change'), 1000));
     this.addLog('system', `Produktion „${this.config.name}“ gestartet${this.simulation ? ' (Simulation)' : ''}`);
@@ -431,6 +435,26 @@ export class Production extends EventEmitter {
 
   private feedsKnown = false;
 
+  /** Letzte Bild-Meldung der Regie je Feed (Server-Zeit) */
+  private presenceAt = new Map<string, number>();
+  /** Ohne neue Meldung gilt das Bild nach dieser Zeit wieder als unbekannt */
+  static readonly PRESENCE_STALE_MS = 60_000;
+
+  /** Bild-Meldungen, die zu alt sind, verfallen (z. B. Regie geschlossen). */
+  private expirePresence(): void {
+    const now = this.now();
+    let changed = false;
+    for (const f of this.feeds) {
+      const at = this.presenceAt.get(f.id);
+      if (at !== undefined && now - at > Production.PRESENCE_STALE_MS && f.video != null) {
+        f.video = null;
+        this.presenceAt.delete(f.id);
+        changed = true;
+      }
+    }
+    if (changed) this.changed();
+  }
+
   /** Feed weg: Alarm, und falls er gesendet wird, sofort ersetzen. */
   private onFeedLost(feed: FeedState): void {
     const onProgram = Object.values(this.program.slots).includes(feed.id);
@@ -570,12 +594,14 @@ export class Production extends EventEmitter {
   private commentaryAudioNames = '';
 
   /**
-   * Kommentar-Ton folgt dem Kommentar-Bild: im Programm (Overlay oder Vollbild) hörbar und per Ducking über
-   * Spielton und Runner-Mikros, sonst stumm.
+   * Kommentar-Ton: in jeder Szene hörbar und per Ducking über Spielton und Runner-Mikros – nur in
+   * Starting Soon und Pause stumm.
    */
   private async applyCommentaryAudio(): Promise<void> {
     if (!this.commentary || !this.deps.obs.active) return;
-    const onAir = !!this.hostBox(this.program);
+    // Kommentar ist in jeder Szene zu hören (auch ohne Kamera im Bild) – außer in Starting Soon und Pause
+    const layout = this.layoutById(this.program.layoutId);
+    const onAir = hostOf(this.program).mode === 'full' || (!!layout && layout.slots.length > 0);
     const audio = this.config.audio ?? {};
     try {
       const sources = await this.deps.obs.setCommentaryAudio(onAir, {
@@ -680,6 +706,16 @@ export class Production extends EventEmitter {
         const to = this.layoutById(str('layoutId'));
         if (!to) throw new ActionError('Unbekanntes Layout');
         this.preview = switchLayout(this.preview, this.layoutById(this.preview.layoutId), to);
+        if (to.hostSlot) {
+          // Alle übrigen Runner außen herum auffüllen
+          const used = new Set(Object.values(this.preview.slots));
+          const rest = this.feeds.filter((f) => !used.has(f.id)).map((f) => f.id);
+          const slots = { ...this.preview.slots };
+          for (const slot of to.slots) {
+            if (slot.id !== to.hostSlot && !slots[slot.id]) slots[slot.id] = rest.shift() ?? null;
+          }
+          this.preview = { ...this.preview, slots };
+        }
         break;
       }
       case 'preview.assign': {
@@ -690,6 +726,10 @@ export class Production extends EventEmitter {
               ? 'Keine Kommentar-Szene eingerichtet (Einstellungen → Produktion)'
               : 'Unbekannter Feed',
           );
+        }
+        const fixed = this.layoutById(this.preview.layoutId)?.hostSlot;
+        if (fixed && (str('slotId') === fixed || feedId === HOST_FEED_ID)) {
+          throw new ActionError('In diesem Layout sitzt der Kommentar fest in der Mitte');
         }
         this.preview = assignFeed(this.preview, str('slotId'), feedId);
         // Kamera im Slot ersetzt Overlay/Vollbild
@@ -704,7 +744,7 @@ export class Production extends EventEmitter {
         const layout = this.layoutById(comp.layoutId)!;
         const clean = emptyComposition(layout);
         for (const slot of layout.slots) {
-          clean.slots[slot.id] = this.slotValue(comp.slots?.[slot.id]);
+          clean.slots[slot.id] = slot.id === layout.hostSlot ? HOST_FEED_ID : this.slotValue(comp.slots?.[slot.id]);
         }
         const host = this.cleanHost(comp.host ?? this.preview.host);
         if (host) clean.host = host;
@@ -715,8 +755,12 @@ export class Production extends EventEmitter {
         if (!this.commentary) throw new ActionError('Keine Kommentar-Szene eingerichtet (Einstellungen → Produktion)');
         const current = hostOf(this.preview);
         const host = this.cleanHost({ ...current, ...p }) ?? { mode: 'off', corner: current.corner };
-        // Overlay/Vollbild holt die Kamera aus einem Slot heraus
-        const base = host.mode !== 'off' ? this.withoutHostSlot(this.preview) : this.preview;
+        const fixedHost = !!this.layoutById(this.preview.layoutId)?.hostSlot;
+        if (fixedHost && host.mode === 'pip') {
+          throw new ActionError('In diesem Layout sitzt der Kommentar fest in der Mitte');
+        }
+        // Overlay/Vollbild holt die Kamera aus einem Slot heraus (außer sie sitzt dort fest)
+        const base = host.mode !== 'off' && !fixedHost ? this.withoutHostSlot(this.preview) : this.preview;
         this.preview = { ...base, host };
         break;
       }
@@ -860,6 +904,19 @@ export class Production extends EventEmitter {
         const title = str('title');
         await this.deps.twitch.setTitle(title);
         this.addLog('twitch', `Titel: ${title}`);
+        break;
+      }
+      case 'feed.presence': {
+        // Regie meldet, ob vom Browser-Link (VDO.Ninja) Bild ankommt
+        if (this.simulation) break;
+        const feed = this.feedById(str('feedId'));
+        if (!feed) throw new ActionError('Unbekannter Feed');
+        const video = !!p.connected;
+        this.presenceAt.set(feed.id, this.now());
+        if (feed.video !== video) {
+          if (feed.video != null) this.addLog('feed', `${feed.label}: ${video ? 'Bild kommt an' : 'kein Bild mehr'}`);
+          feed.video = video;
+        }
         break;
       }
       case 'feed.simulateDrop': {

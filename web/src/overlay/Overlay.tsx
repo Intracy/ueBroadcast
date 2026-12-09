@@ -131,6 +131,14 @@ function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: num
   const soloP = usePresence(soloId, LOWER_BOARD_EXIT_MS);
   const showBand = !!band && !g.lowerThird.visible && !lowerBoard && !hostNames;
   // Namensschilder unten nicht unter Ticker, Mini-Tabelle oder Kommentatoren-Bauchbinde schieben
+  // Ton-Markierung nur, wenn drei oder mehr Runner im Bild sind
+  const runnersInProgram = layout
+    ? layout.slots.filter((sl) => {
+        const f = prod.program.slots[sl.id];
+        return !!f && f !== HOST_FEED_ID;
+      }).length
+    : 0;
+  const audioMarks = runnersInProgram >= 3;
   const bottomEdge =
     lowerBoard || hostNames
       ? miniBoardRect(tickerItems.length > 0).y - 8 / 1080
@@ -190,33 +198,34 @@ function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: num
           ) : null,
         )}
 
+      {/* Ab drei Runnern im Bild: Lautsprecher an den Runnern, deren Ton gerade im Stream läuft */}
+      {!pause &&
+        !fullHost &&
+        audioMarks &&
+        layout!.slots.map((slot) => {
+          const feed = feeds.get(prod.program.slots[slot.id] ?? '');
+          if (!feed || (!feed.game.open && !feed.mic?.open)) return null;
+          return (
+            <div
+              key={`audio-${slot.id}`}
+              className={`ov-audio ${slot.w * 1920 < 760 ? 'compact' : ''}`}
+              style={{ left: `${(slot.x + slot.w) * 100}%`, top: `${slot.y * 100}%` }}
+              title={`${feed.label}: Ton im Stream`}
+            >
+              {feed.game.open && <SpeakerIcon />}
+              {feed.mic?.open && <MicIcon />}
+            </div>
+          );
+        })}
+
       {!pause &&
         !fullHost &&
         g.slotLabels &&
         layout!.slots.map((slot) => {
           const feedId = prod.program.slots[slot.id];
           if (!feedId) return null;
-          const compactHost = slot.w * 1920 < 760;
-          const hostPlateTop = Math.min(slot.y + slot.h, bottomEdge);
-          if (feedId === HOST_FEED_ID) {
-            // Kommentar-Kamera im Slot: Namensschild der Kommentatoren
-            if (!prod.commentary) return null;
-            if (g.lowerThird.visible && slot.x < 0.32 && hostPlateTop > 0.76) return null;
-            return (
-              <div
-                key={slot.id}
-                className={`ov-plate host ${compactHost ? 'compact' : ''}`}
-                style={{
-                  left: `${slot.x * 100}%`,
-                  top: `${hostPlateTop * 100}%`,
-                  maxWidth: `${slot.w * 1920 - (compactHost ? 16 : 28)}px`,
-                }}
-              >
-                <span className="ov-stat">Kommentar</span>
-                <span className="ov-name">{prod.commentary.label}</span>
-              </div>
-            );
-          }
+          // Kommentar-Kamera im Slot: kein eigenes Namensschild – dafür gibt es die Bauchbinde Kommentatoren (Knopf)
+          if (feedId === HOST_FEED_ID) return null;
           // Solo-Stats zeigen Name und Werte schon – kein zweites Namensschild
           if (feedId === soloId) return null;
           const feed = feeds.get(feedId);
@@ -266,6 +275,24 @@ function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: num
           <span className="ov-host-tag">{prod.commentary.label}</span>
         </div>
       )}
+      {/* Kommentar fest im Raster („Alle + Kommentar“): Namen unten mittig an der Kachel, wie beim Overlay */}
+      {!pause &&
+        !fullHost &&
+        prod.commentary &&
+        layout?.hostSlot &&
+        prod.program.slots[layout.hostSlot] === HOST_FEED_ID &&
+        (() => {
+          const slot = layout.slots.find((s) => s.id === layout.hostSlot);
+          if (!slot) return null;
+          return (
+            <span
+              className="ov-host-tag center"
+              style={{ left: `${(slot.x + slot.w / 2) * 100}%`, top: `${(slot.y + slot.h) * 100}%` }}
+            >
+              {prod.commentary.label}
+            </span>
+          );
+        })()}
       {showBand && board && <BoardStrip data={board} rect={band!} onAir={onAir} branding={prod.branding} />}
 
       {hostP.value && board && (
@@ -372,5 +399,26 @@ function StingerLayer({ src, play, offset }: { src: string; play: StingerPlay | 
       playsInline
       onEnded={() => setVisible(false)}
     />
+  );
+}
+
+/** Lautsprecher mit Schallwellen (Spielton im Stream) */
+function SpeakerIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className="ov-audio-icon">
+      <path d="M4 9.5h3.6L12.5 5v14l-4.9-4.5H4z" fill="currentColor" />
+      <path className="wave w1" d="M15.2 9.2a4 4 0 0 1 0 5.6" />
+      <path className="wave w2" d="M17.6 6.8a7.4 7.4 0 0 1 0 10.4" />
+    </svg>
+  );
+}
+
+/** Mikrofon (Stimme des Runners im Stream) */
+function MicIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className="ov-audio-icon">
+      <rect x="9" y="3.5" width="6" height="11" rx="3" fill="currentColor" />
+      <path className="wave" d="M6.5 11.5a5.5 5.5 0 0 0 11 0M12 17v3.5" />
+    </svg>
   );
 }

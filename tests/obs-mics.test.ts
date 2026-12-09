@@ -360,3 +360,40 @@ describe('OBS: Kommentar-Ton', () => {
     fake.wss.close();
   });
 });
+
+describe('OBS: Kommentar-Kamera füllt die Szene', () => {
+  it('setzt die einzige Bildquelle der Kommentar-Szene auf volle Leinwand, Ton bleibt unberührt', async () => {
+    const fake = fakeObs();
+    fake.scenes.set('Kommentar', []);
+    fake.addInput('Kommentar', 'Kamera', 'av_capture_input_v2');
+    fake.addInput('Kommentar', 'Mikro', 'coreaudio_input_capture');
+    await new Promise((r) => fake.wss.once('listening', r));
+    const port = (fake.wss.address() as AddressInfo).port;
+    const obs = new ObsController(`ws://127.0.0.1:${port}`);
+    obs.setSpec({
+      feeds: [{ id: 'r1', label: 'Eins', source: { kind: 'browser', url: 'https://vdo.ninja/?view=a' } }],
+      overlayUrl: 'http://x/overlay.html?view=program',
+      backgroundUrl: 'http://x/overlay.html?view=background',
+      extraSources: [],
+      commentaryScene: 'Kommentar',
+    });
+    obs.start();
+    for (let i = 0; i < 50 && !obs.status.connected; i++) await new Promise((r) => setTimeout(r, 50));
+    await obs.setup();
+    const cam = fake.scenes.get('Kommentar')!.find((i) => i.sourceName === 'Kamera')!;
+    expect(cam.transform).toMatchObject({
+      positionX: 0,
+      positionY: 0,
+      boundsType: 'OBS_BOUNDS_SCALE_INNER',
+      boundsWidth: 1920,
+      boundsHeight: 1080,
+    });
+    const mic = fake.scenes.get('Kommentar')!.find((i) => i.sourceName === 'Mikro')!;
+    expect(mic.transform).toEqual({});
+    // Zweite Bildquelle (eigener Aufbau): nichts anfassen
+    fake.addInput('Kommentar', 'Logo', 'image_source');
+    expect(await obs.fitCommentaryCamera('Kommentar')).toBeNull();
+    obs.stop();
+    fake.wss.close();
+  });
+});

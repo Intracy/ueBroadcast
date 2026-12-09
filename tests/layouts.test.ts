@@ -1,3 +1,4 @@
+import { HOST_FEED_ID } from '../shared/host';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_LAYOUTS,
@@ -65,6 +66,7 @@ describe('Layouts', () => {
       'grid8',
       'grid9',
       'grid',
+      'grid-host',
       'starting',
       'pause',
     ]);
@@ -84,5 +86,16 @@ describe('Layouts', () => {
         expect(s.y + s.h).toBeLessThanOrEqual(1.0001);
       }
     }
+  });
+
+  it('Alle + Kommentar: Kamera fest in der Mitte, Runner füllen den ganzen Rahmen', () => {
+    const l = defaultLayouts(8).find((x) => x.id === 'grid-host')!;
+    expect(l.slots).toHaveLength(9);
+    const host = l.slots.find((s) => s.id === l.hostSlot)!;
+    expect(host).toMatchObject({ x: 1 / 3, y: 1 / 3 });
+    const area = l.slots.reduce((a, s) => a + s.w * s.h, 0);
+    expect(area).toBeCloseTo(1, 6);
+    const comp = emptyComposition(l);
+    expect(comp.slots.host).toBe(HOST_FEED_ID);
   });
 });

@@ -68,7 +68,7 @@ export function Multiview({ production, insights, now, offset, onPick }: Props) 
           index={i}
           feed={feed}
           insight={insights.get(feed.id)}
-          detail={ui.tileDetail?.(production.formatState, feed.id) ?? null}
+          detail={ui.tileDetail?.(production.formatState, feed.id, feed) ?? null}
           simulation={production.simulation}
           now={now}
           offset={offset}
@@ -190,7 +190,7 @@ function FeedTile({
               ) : (
                 <>
                   <span className="big">{insight?.stats ?? feed.label}</span>
-                  {detail && <span className="detail">{detail}</span>}
+                  {detail && <span className={`detail ${detail === 'offline' ? 'bad-text' : ''}`}>{detail}</span>}
                 </>
               )}
             </div>
@@ -204,7 +204,7 @@ function FeedTile({
           <ScoreBadge insight={insight} />
         </div>
         <div className="tile-bottom">
-          <span className="status">{insight?.status}</span>
+          <span className={`status ${insight?.status === 'offline' ? 'bad-text' : ''}`}>{insight?.status}</span>
           <TimerText timer={insight?.timer ?? null} now={now} offset={offset} />
           <DeltaText ms={insight?.deltaMs ?? null} />
           {feed.bitrateKbps !== null && <span className="bitrate">{(feed.bitrateKbps / 1000).toFixed(1)} Mb/s</span>}

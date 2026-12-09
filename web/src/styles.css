@@ -2349,7 +2349,8 @@ legend + * {
   padding: 8px 0;
 }
 
-.sm64-run-add {
+.sm64-run-add,
+.sm64-run-filter {
   display: flex;
   align-items: center;
   gap: 8px;

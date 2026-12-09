@@ -52,6 +52,11 @@ export function scoreRunner(r: Sm64Runner, ctx: RadarContext): FeedInsight {
     base.status = 'Feed weg';
     return base;
   }
+  // Noch kein Run und kein Bild vom Runner: offline statt „wartet“
+  if (r.phase === 'idle' && feed?.video === false) {
+    base.status = 'offline';
+    return base;
+  }
 
   if (r.phase === 'finished') {
     if (r.lastFinishAt !== null && ctx.now - r.lastFinishAt < FINISH_SPOTLIGHT_MS) {

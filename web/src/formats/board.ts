@@ -28,6 +28,8 @@ export interface BoardRow {
   stars?: string;
   /** Aktuelle Run-Zeit, nur solange ein Run läuft */
   time?: string;
+  /** Kein Bild vom Runner – Status rot */
+  offline?: boolean;
   /** Runner ist gerade aktiv (Run läuft) */
   active: boolean;
   /** Spalten der Vollbild-Grafik */

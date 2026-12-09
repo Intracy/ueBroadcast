@@ -1,3 +1,5 @@
+import { phaseLabel } from '../web/src/formats/sm64/Sm64';
+import type { Sm64State } from '../shared/sm64';
 import { describe, expect, it } from 'vitest';
 import { HOST_FEED_ID, TICKER_RESERVE, hostRect } from '../shared/host';
 import { DEFAULT_LAYOUTS, feedsInComposition } from '../server/core/layouts';
@@ -133,5 +135,59 @@ describe('Kommentar-Kamera im Slot', () => {
     await expect(p.handleAction('preview.assign', { slotId: 'main', feedId: HOST_FEED_ID })).rejects.toThrow(
       /Kommentar-Szene/,
     );
+  });
+});
+
+describe('Bild-Meldung der Regie (VDO.Ninja)', () => {
+  it('setzt „offline“ statt „wartet“, solange kein Bild ankommt', async () => {
+    const cfg: ProductionConfig = {
+      id: 'v',
+      name: 'V',
+      format: 'sm64-marathon',
+      feeds: [{ id: 'r1', label: 'R1', source: { kind: 'browser', url: 'https://vdo.ninja/?view=abc' } }],
+      simulation: { enabled: false, speed: 1 },
+    };
+    const p = new Production(cfg, sm64Format, {
+      obs: new ObsController(null),
+      twitch: new TwitchClient(null),
+      publicUrl: 'http://localhost:4400',
+      persist: false,
+    });
+    const status = () => p.getState().insights.find((i) => i.feedId === 'r1')?.status;
+    expect(status()).toBe('wartet');
+    await p.handleAction('feed.presence', { feedId: 'r1', connected: false });
+    expect(p.getState().feeds[0].video).toBe(false);
+    expect(status()).toBe('offline');
+    const runner = (p.getState().formatState as Sm64State).runners[0];
+    expect(phaseLabel(runner, p.getState().feeds[0])).toBe('offline');
+    await p.handleAction('feed.presence', { feedId: 'r1', connected: true });
+    expect(status()).toBe('wartet');
+    expect(phaseLabel(runner, p.getState().feeds[0])).toBe('wartet');
+  });
+});
+
+describe('Layout „Alle + Kommentar“', () => {
+  it('setzt den Kommentar fest in die Mitte und alle Runner außen herum', async () => {
+    const p = make({ obsScene: 'Kommentar', label: 'Huebi' });
+    const layout = p.getState().layouts.find((l) => l.id === 'grid-host')!;
+    expect(layout).toBeDefined();
+    await p.handleAction('preview.layout', { layoutId: 'grid-host' });
+    const slots = p.getState().preview.slots;
+    expect(slots.host).toBe(HOST_FEED_ID);
+    const runners = Object.entries(slots)
+      .filter(([k]) => k !== 'host')
+      .map(([, v]) => v);
+    expect(new Set(runners).size).toBe(runners.length);
+    expect(runners.every(Boolean)).toBe(true);
+    // Mitte lässt sich nicht neu belegen, Kamera nicht verschieben
+    await expect(p.handleAction('preview.assign', { slotId: 'host', feedId: runners[0] })).rejects.toThrow();
+    await expect(p.handleAction('preview.assign', { slotId: 's1', feedId: HOST_FEED_ID })).rejects.toThrow();
+    await p.handleAction('take', {});
+    expect(p.getState().program.slots.host).toBe(HOST_FEED_ID);
+  });
+
+  it('gibt es nur mit eingerichteter Kommentar-Szene', () => {
+    const p = make(undefined);
+    expect(p.getState().layouts.some((l) => l.id === 'grid-host')).toBe(false);
   });
 });

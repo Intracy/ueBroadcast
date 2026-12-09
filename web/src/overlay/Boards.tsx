@@ -19,7 +19,7 @@ function BoardCard({ row, onAir }: { row: BoardRow; onAir: boolean }) {
         <span className="ovb-name-text">{row.name}</span>
       </span>
       <span className={`ovb-value ${row.value === '–' ? 'none' : ''}`}>{row.value}</span>
-      <span className="ovb-detail">{row.detail}</span>
+      <span className={`ovb-detail ${row.offline ? 'bad' : ''}`}>{row.detail}</span>
     </div>
   );
 }
@@ -40,7 +40,7 @@ function StackedCard({ row, onAir }: { row: BoardRow; onAir: boolean }) {
         <span className="ovb-name-text">{row.name}</span>
       </span>
       <span className={`ovb-value ${row.value === '–' ? 'none' : ''}`}>{row.value}</span>
-      <span className="ovb-detail">{progress}</span>
+      <span className={`ovb-detail ${row.offline ? 'bad' : ''}`}>{progress}</span>
     </div>
   );
 }

@@ -595,6 +595,11 @@
   line-height: 1.15;
 }
 
+.ovb-detail.bad {
+  color: var(--ev-bad);
+  font-weight: 700;
+}
+
 .one-row .ovb-card {
   row-gap: 6px;
 }

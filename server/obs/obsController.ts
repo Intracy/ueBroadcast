@@ -63,6 +63,9 @@ export const DUCK_FILTER = 'ueB Ducking';
 const NON_COMMENTARY_AUDIO =
   /^(av_capture_input|macos-avcapture|dshow_input|v4l2_input|decklink|image_source|color_source|text_|slideshow|monitor_capture|display_capture|window_capture|screen_capture|game_capture|xshm|xcomposite|syphon)/;
 
+/** Reine Tonquellen (kein Bild) */
+const AUDIO_ONLY = /(coreaudio|wasapi|pulse|alsa|jack|sck_audio|audio_capture|audio_input|audio_output)/;
+
 /**
  * Kompressor für das Ducking: Sobald der Kommentar spricht, gehen Spielton und Runner-Mikros deutlich zurück
  * (bei normaler Sprechlautstärke etwa 8–10 dB), danach in knapp einer halben Sekunde wieder hoch.
@@ -487,6 +490,8 @@ export class ObsController extends EventEmitter {
         } else {
           // Dauerhaft eingeschaltet: nur so bleibt die Kamera in OBS aktiv (siehe parkedTransform)
           await ensureInScenes(commentary, true);
+          const fitted = await this.fitCommentaryCamera(commentary);
+          if (fitted) notes.push(`Kommentar-Kamera „${fitted}“ auf volle Bildgröße gesetzt`);
         }
       }
     });
@@ -869,6 +874,50 @@ export class ObsController extends EventEmitter {
         });
     }
     await this.batch(requests);
+  }
+
+  /**
+   * Kommentar-Szene mit genau einer Bildquelle (der Kamera): diese füllt die ganze Szene, damit sie im
+   * Raster, als Overlay und im Vollbild nicht klein in einer Ecke sitzt oder angeschnitten ist. Szenen mit
+   * mehreren Bildquellen (eigener Aufbau) bleiben unangetastet. Gibt den Namen der angepassten Quelle zurück.
+   */
+  async fitCommentaryCamera(scene: string): Promise<string | null> {
+    const { sceneItems } = await this.call<{
+      sceneItems: Array<{
+        sceneItemId: number;
+        sourceName: string;
+        inputKind?: string | null;
+        sceneItemEnabled?: boolean;
+        sceneItemTransform?: Record<string, unknown>;
+      }>;
+    }>('GetSceneItemList', { sceneName: scene });
+    const visual = sceneItems.filter(
+      (i) => i.sceneItemEnabled !== false && !(i.inputKind && AUDIO_ONLY.test(i.inputKind)),
+    );
+    if (visual.length !== 1) return null;
+    const item = visual[0];
+    const want = {
+      positionX: 0,
+      positionY: 0,
+      alignment: 5,
+      rotation: 0,
+      boundsType: 'OBS_BOUNDS_SCALE_INNER',
+      boundsAlignment: 0,
+      boundsWidth: this.canvas.width,
+      boundsHeight: this.canvas.height,
+      cropLeft: 0,
+      cropRight: 0,
+      cropTop: 0,
+      cropBottom: 0,
+    };
+    const t = item.sceneItemTransform ?? {};
+    if (Object.entries(want).every(([k, v]) => t[k] === v)) return null;
+    await this.call('SetSceneItemTransform', {
+      sceneName: scene,
+      sceneItemId: item.sceneItemId,
+      sceneItemTransform: want,
+    });
+    return item.sourceName;
   }
 
   /** Ton-Quellen der Kommentar-Szene (ohne Kamera und Bilder), siehe NON_COMMENTARY_AUDIO. */
