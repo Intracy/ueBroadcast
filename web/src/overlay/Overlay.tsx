@@ -4,7 +4,8 @@ import { formatDelta, timerValue, formatDuration } from '../../../shared/format'
 import { useNow, useStore } from '../api';
 import { formatUi } from '../formats';
 import { HOST_FEED_ID, TICKER_RESERVE, boardBand, hostOf, hostRect } from '../../../shared/host';
-import { BoardFull, BoardLower, BoardStrip, SoloStatsLower } from './Boards';
+import { BoardFull, BoardLower, BoardStrip, HostNamesLower, SoloStatsLower } from './Boards';
+import { RulesStage } from './RulesStage';
 import { Backdrop, CrtLogo } from './EventBackdrop';
 import { backdropSpots, coveredAreas, miniBoardRect, soloFeedId } from './backdrop';
 import { LOWER_BOARD_EXIT_MS, fullBoardExitMs, usePresence } from './presence';
@@ -117,20 +118,25 @@ function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: num
   const band = !pause && !fullHost && g.boardStrip && board ? boardBand(layout, g.ticker) : null;
   // Solo-Stats: nur in der Einzelansicht; haben dort Vorrang vor der Mini-Tabelle (gleicher Platz)
   const soloId = !!board && !boardFull && g.soloStats ? soloFeedId(layout, prod.program) : null;
-  // Mini-Tabelle: im Kommentar-Vollbild (Schalter dort) oder über jeder Szene
-  const hostBoard = !!board && !boardFull && !soloId && ((fullHost && g.hostBoard) || (!pause && g.miniBoard));
+  // Mini-Tabelle (Knopf in der Regie): über jeder Szene, auch im Kommentar-Vollbild
+  const hostBoard = !!board && !boardFull && !soloId && !pause && g.miniBoard;
   const lowerBoard = hostBoard || !!soloId;
+  // Bauchbinde der Kommentatoren (Knopf in der Regie, im Vollbild automatisch an): weicht Mini-Tabelle,
+  // Solo-Stats, Vollbild-Tabelle und der eigenen Bauchbinde
+  const hostNames = !!g.hostNames && !!prod.commentary && !pause && !lowerBoard && !boardFull && !g.lowerThird.visible;
+  const namesP = usePresence(hostNames ? 'on' : null, LOWER_BOARD_EXIT_MS);
   // Nach dem Ausblenden noch kurz zeigen, damit die Grafiken herausanimieren
   const fullP = usePresence(boardFull ? 'on' : null, fullBoardExitMs(board?.rows.length ?? 8));
   const hostP = usePresence(hostBoard ? 'on' : null, LOWER_BOARD_EXIT_MS);
   const soloP = usePresence(soloId, LOWER_BOARD_EXIT_MS);
-  const showBand = !!band && !g.lowerThird.visible && !lowerBoard;
-  // Namensschilder unten nicht unter Ticker oder Mini-Tabelle schieben
-  const bottomEdge = lowerBoard
-    ? miniBoardRect(tickerItems.length > 0).y - 8 / 1080
-    : tickerItems.length > 0
-      ? 1 - 72 / 1080
-      : 1;
+  const showBand = !!band && !g.lowerThird.visible && !lowerBoard && !hostNames;
+  // Namensschilder unten nicht unter Ticker, Mini-Tabelle oder Kommentatoren-Bauchbinde schieben
+  const bottomEdge =
+    lowerBoard || hostNames
+      ? miniBoardRect(tickerItems.length > 0).y - 8 / 1080
+      : tickerItems.length > 0
+        ? 1 - 72 / 1080
+        : 1;
 
   return (
     <>
@@ -281,16 +287,15 @@ function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: num
         />
       )}
 
-      {fullHost && prod.commentary && !g.lowerThird.visible && (
-        <div className={`ov-host-full ${hostBoard ? 'raised' : ''}`}>
-          <span className="ov-host-kicker">Kommentar</span>
-          <span className="ov-host-names">{prod.commentary.label}</span>
-        </div>
+      {namesP.value && prod.commentary && (
+        <HostNamesLower label={prod.commentary.label} tickerOn={tickerItems.length > 0} leaving={namesP.leaving} />
       )}
 
       {fullP.value && board && (
         <BoardFull data={board} eventName={prod.name} onAir={onAir} branding={prod.branding} leaving={fullP.leaving} />
       )}
+
+      {ui.rulesSlides && <RulesStage slide={g.rules ?? null} slides={ui.rulesSlides} branding={prod.branding} />}
 
       <div className={`ov-lower ${g.lowerThird.visible ? 'show' : ''} ${lowerBoard && !boardFull ? 'raised' : ''}`}>
         <div className="ov-lower-title">{g.lowerThird.title}</div>

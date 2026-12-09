@@ -71,6 +71,26 @@ describe('Kommentar in der Produktion', () => {
     expect(p.getState().program.host?.mode).toBe('off');
   });
 
+  it('Vollbild blendet die Mini-Tabelle aus; zurück bei den Runnern gilt der alte Stand', async () => {
+    const p = make({ obsScene: 'Kommentar', label: 'Huebi' });
+    await p.handleAction('graphics', { patch: { miniBoard: true } });
+    await p.handleAction('host.take', { mode: 'full' });
+    expect(p.getState().graphics.miniBoard).toBe(false);
+    // Kommentatoren-Bauchbinde im Vollbild automatisch an
+    expect(p.getState().graphics.hostNames).toBe(true);
+    // Über den Mini-Tabellen-Knopf dazuholen, bleibt bei weiteren Takes im Vollbild
+    await p.handleAction('graphics', { patch: { miniBoard: true } });
+    await p.handleAction('host.take', { mode: 'full' });
+    expect(p.getState().graphics.miniBoard).toBe(true);
+    await p.handleAction('graphics', { patch: { miniBoard: false } });
+    await p.handleAction('host.take', { mode: 'off' });
+    expect(p.getState().graphics.miniBoard).toBe(true);
+    expect(p.getState().graphics.hostNames).toBe(false);
+    // Per Knopf auch außerhalb des Vollbilds
+    await p.handleAction('graphics', { patch: { hostNames: true } });
+    expect(p.getState().graphics.hostNames).toBe(true);
+  });
+
   it('lehnt Kommentar-Aktionen ohne eingerichtete Szene ab', async () => {
     const p = make();
     expect(p.getState().commentary).toBeNull();

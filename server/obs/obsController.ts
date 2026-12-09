@@ -53,6 +53,37 @@ interface MeterInput {
   inputLevelsMul?: number[][];
 }
 
+/** Name des Ducking-Filters (Kompressor mit Sidechain auf den Kommentar) auf Spielton und Runner-Mikros */
+export const DUCK_FILTER = 'ueB Ducking';
+
+/**
+ * Quellenarten ohne Kommentar-Ton: Kameras/Videogeräte, Bilder, Texte, Bildschirmaufnahmen. Alles andere in der
+ * Kommentar-Szene (Audio-Eingänge, Browserquellen z. B. VDO.Ninja, Medien) gilt als Kommentar-Ton.
+ */
+const NON_COMMENTARY_AUDIO =
+  /^(av_capture_input|macos-avcapture|dshow_input|v4l2_input|decklink|image_source|color_source|text_|slideshow|monitor_capture|display_capture|window_capture|screen_capture|game_capture|xshm|xcomposite|syphon)/;
+
+/**
+ * Kompressor für das Ducking: Sobald der Kommentar spricht, gehen Spielton und Runner-Mikros deutlich zurück
+ * (bei normaler Sprechlautstärke etwa 8–10 dB), danach in knapp einer halben Sekunde wieder hoch.
+ */
+export const duckSettings = (sidechain: string) => ({
+  ratio: 4,
+  threshold: -30,
+  attack_time: 10,
+  release_time: 450,
+  output_gain: 0,
+  sidechain_source: sidechain,
+});
+
+/**
+ * Parkposition der Kommentar-Szene, wenn sie nicht im Bild ist: volle Größe, aber komplett rechts neben
+ * der Leinwand. Sie bleibt eingeschaltet (Kamera läuft), erscheint aber weder im Programm noch im Stream.
+ */
+export function parkedTransform(width: number, height: number) {
+  return { ...slotTransform({ x: 0, y: 0, w: 1, h: 1 }, width, height), positionX: width * 2 };
+}
+
 /**
  * Steuert OBS über obs-websocket v5.
  *
@@ -68,6 +99,8 @@ export class ObsController extends EventEmitter {
   private spec: ObsSetupSpec | null = null;
   private canvas = { width: 1920, height: 1080 };
   private itemIds = new Map<string, number>();
+  /** Quellen, auf denen der Ducking-Filter schon liegt (je Verbindung neu geprüft) */
+  private duckFilters = new Map<string, string>();
   private reconnectTimer: NodeJS.Timeout | null = null;
   private stopped = false;
 
@@ -168,6 +201,7 @@ export class ObsController extends EventEmitter {
     }
     const obs = new OBSWebSocket();
     this.obs = obs;
+    this.duckFilters.clear();
     obs.on('ConnectionClosed', () => {
       if (this.obs !== obs) return;
       this.update({ connected: false, virtualCam: false });
@@ -451,7 +485,8 @@ export class ObsController extends EventEmitter {
         if (!scenes.has(commentary)) {
           notes.push(`Kommentar-Szene „${commentary}“ nicht in OBS gefunden – bitte Namen in den Einstellungen prüfen`);
         } else {
-          await ensureInScenes(commentary, false);
+          // Dauerhaft eingeschaltet: nur so bleibt die Kamera in OBS aktiv (siehe parkedTransform)
+          await ensureInScenes(commentary, true);
         }
       }
     });
@@ -731,19 +766,22 @@ export class ObsController extends EventEmitter {
     const commentary = this.spec.commentaryScene?.trim();
     const commentaryId = commentary ? this.itemIds.get(`${target}|${commentary}`) : undefined;
     if (commentaryId !== undefined) {
-      if (hostBox) {
-        requests.push({
-          requestType: 'SetSceneItemTransform',
-          requestData: {
-            sceneName: target,
-            sceneItemId: commentaryId,
-            sceneItemTransform: slotTransform(hostBox, this.canvas.width, this.canvas.height),
-          },
-        });
-      }
+      // Die Kommentar-Szene bleibt immer eingeschaltet, damit OBS die Kamera ständig laufen lässt
+      // (ausgeblendete Quellen schaltet OBS ab, die Kamera bräuchte beim Zuschalten Anlaufzeit).
+      // Nicht gebraucht: rechts neben der Leinwand geparkt – läuft weiter, ist aber nicht im Bild.
+      requests.push({
+        requestType: 'SetSceneItemTransform',
+        requestData: {
+          sceneName: target,
+          sceneItemId: commentaryId,
+          sceneItemTransform: hostBox
+            ? slotTransform(hostBox, this.canvas.width, this.canvas.height)
+            : parkedTransform(this.canvas.width, this.canvas.height),
+        },
+      });
       requests.push({
         requestType: 'SetSceneItemEnabled',
-        requestData: { sceneName: target, sceneItemId: commentaryId, sceneItemEnabled: !!hostBox },
+        requestData: { sceneName: target, sceneItemId: commentaryId, sceneItemEnabled: true },
       });
     } else if (hostBox) {
       this.emit('log', 'Kommentar-Szene ist nicht in den Programm-Szenen – „OBS einrichten“ erneut ausführen');
@@ -812,7 +850,6 @@ export class ObsController extends EventEmitter {
     await this.batch(requests);
   }
 
-  /** Runner-Mikros: nur die angegebenen sind offen, alle anderen stumm. */
   /** Pegel (dB) von Spielton (Feed-Quellen) und Runner-Mikros; der Kommentar bleibt, wie er ist. */
   async setLevels(gameDb: number, micDb: number): Promise<void> {
     if (!this.active || !this.spec) return;
@@ -834,6 +871,71 @@ export class ObsController extends EventEmitter {
     await this.batch(requests);
   }
 
+  /** Ton-Quellen der Kommentar-Szene (ohne Kamera und Bilder), siehe NON_COMMENTARY_AUDIO. */
+  async commentaryAudioInputs(): Promise<string[]> {
+    const scene = this.spec?.commentaryScene?.trim();
+    if (!this.active || !scene) return [];
+    const { sceneItems } = await this.call<{
+      sceneItems: Array<{ sourceName: string; inputKind?: string | null }>;
+    }>('GetSceneItemList', { sceneName: scene });
+    return sceneItems.filter((i) => !!i.inputKind && !NON_COMMENTARY_AUDIO.test(i.inputKind)).map((i) => i.sourceName);
+  }
+
+  /**
+   * Kommentar-Ton: hörbar (mit festem Pegel), solange der Kommentar im Programm ist, sonst stumm. Im Programm
+   * drückt er per Ducking Spielton und Runner-Mikros herunter, damit die Kommentatoren immer obenauf liegen.
+   * Gibt die gefundenen Kommentar-Tonquellen zurück.
+   */
+  async setCommentaryAudio(onAir: boolean, opts: { db: number; duck: boolean }): Promise<string[]> {
+    if (!this.active || !this.spec) return [];
+    const sources = await this.commentaryAudioInputs();
+    for (const inputName of sources) {
+      // Einzeln: eine Quelle ohne Ton (z. B. Browserquelle ohne Audio) soll die anderen nicht aufhalten
+      await this.call('SetInputMute', { inputName, inputMuted: !onAir }).catch(() => undefined);
+      await this.call('SetInputVolume', { inputName, inputVolumeDb: opts.db }).catch(() => undefined);
+    }
+
+    const sidechain = sources[0];
+    const { inputs } = await this.call<{ inputs: Array<{ inputName: string }> }>('GetInputList');
+    const existing = new Set(inputs.map((i) => i.inputName));
+    const targets = this.spec.feeds
+      .flatMap((f) => [f.source ? feedInputName(f.id) : null, f.micUrl ? micInputName(f.id) : null])
+      .filter((n): n is string => !!n && existing.has(n));
+    const enabled = onAir && opts.duck && !!sidechain;
+    for (const sourceName of targets) {
+      if (sidechain && this.duckFilters.get(sourceName) !== sidechain) {
+        const exists = await this.call('GetSourceFilter', { sourceName, filterName: DUCK_FILTER }).then(
+          () => true,
+          () => false,
+        );
+        if (exists) {
+          await this.call('SetSourceFilterSettings', {
+            sourceName,
+            filterName: DUCK_FILTER,
+            filterSettings: duckSettings(sidechain),
+          });
+        } else {
+          await this.call('CreateSourceFilter', {
+            sourceName,
+            filterName: DUCK_FILTER,
+            filterKind: 'compressor_filter',
+            filterSettings: duckSettings(sidechain),
+          });
+        }
+        this.duckFilters.set(sourceName, sidechain);
+      }
+      if (this.duckFilters.has(sourceName)) {
+        await this.call('SetSourceFilterEnabled', {
+          sourceName,
+          filterName: DUCK_FILTER,
+          filterEnabled: enabled,
+        }).catch(() => undefined);
+      }
+    }
+    return sources;
+  }
+
+  /** Runner-Mikros: nur die angegebenen sind offen, alle anderen stumm. */
   async setMics(openFeedIds: Set<string>): Promise<void> {
     if (!this.active || !this.spec) return;
     const { inputs } = await this.call<{ inputs: Array<{ inputName: string }> }>('GetInputList');

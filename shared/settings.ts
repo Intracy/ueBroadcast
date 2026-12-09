@@ -67,6 +67,10 @@ export interface ProductionSettings {
   /** Pegel in OBS (dB): Spielton und Mikrofon der Runner */
   gameDb: number;
   micDb: number;
+  /** Pegel des Kommentar-Tons in OBS (dB) */
+  commentaryDb: number;
+  /** Kommentar drückt Spielton und Runner-Mikros herunter (Ducking) */
+  commentaryDuck: boolean;
   feeds: FeedSettings[];
 }
 

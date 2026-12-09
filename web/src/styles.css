@@ -180,6 +180,22 @@ a {
   color: var(--md-sys-color-error);
 }
 
+/* Wertungsklassen in der Score-Tabelle: PRO Gold, CHALLENGER Silber, ROOKIE Bronze */
+.class-gold {
+  color: #e0b020;
+  font-weight: 700;
+}
+
+.class-silver {
+  color: #9aa6b4;
+  font-weight: 700;
+}
+
+.class-bronze {
+  color: #c07a42;
+  font-weight: 700;
+}
+
 :focus-visible {
   outline: 3px solid var(--md-sys-color-secondary);
   outline-offset: 2px;
@@ -1664,6 +1680,18 @@ legend + * {
 
 .board-btn {
   width: 100%;
+  justify-content: center;
+}
+
+/* Regeln: Folien weiterschalten */
+.rules-nav {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+
+.rules-nav .btn:last-child {
+  flex: 1;
   justify-content: center;
 }
 

@@ -13,7 +13,7 @@ import { DATA_DIR, writeJsonFile } from './config';
 import { SM64_CATEGORIES, categoryOf } from '../../shared/sm64Categories';
 import { SM64_CLASSES } from '../../shared/sm64Score';
 import { ActionError } from '../formats/types';
-import { DEFAULT_GAME_DB, DEFAULT_MIC_DB } from '../../shared/mics';
+import { DEFAULT_COMMENTARY_DB, DEFAULT_GAME_DB, DEFAULT_MIC_DB } from '../../shared/mics';
 
 export const SETTINGS_FILE = join(DATA_DIR, 'settings.json');
 
@@ -126,6 +126,8 @@ export function productionSettingsView(c: ProductionConfig): ProductionSettings 
     commentaryCorner: c.commentary?.corner ?? 'br',
     gameDb: c.audio?.gameDb ?? DEFAULT_GAME_DB,
     micDb: c.audio?.micDb ?? DEFAULT_MIC_DB,
+    commentaryDb: c.audio?.commentaryDb ?? DEFAULT_COMMENTARY_DB,
+    commentaryDuck: c.audio?.duck !== false,
     feeds: c.feeds.map((f) => {
       const meta = { ...(f.meta ?? {}) };
       // Früher getrennt geführter Anzeigename: im Formular ist der Name das Label
@@ -270,7 +272,12 @@ export function mergeProductionSettings(original: ProductionConfig, s: Productio
     const n = Number(v);
     return Number.isFinite(n) ? Math.min(0, Math.max(-60, Math.round(n))) : fallback;
   };
-  next.audio = { gameDb: db(s.gameDb, DEFAULT_GAME_DB), micDb: db(s.micDb, DEFAULT_MIC_DB) };
+  next.audio = {
+    gameDb: db(s.gameDb, DEFAULT_GAME_DB),
+    micDb: db(s.micDb, DEFAULT_MIC_DB),
+    commentaryDb: db(s.commentaryDb, DEFAULT_COMMENTARY_DB),
+    duck: s.commentaryDuck !== false,
+  };
   const commentaryScene = trimStr(s.commentaryScene, 100);
   if (commentaryScene) {
     const size = Number(s.commentarySize);

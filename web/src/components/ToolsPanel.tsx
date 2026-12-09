@@ -128,11 +128,6 @@ function GraphicsTab({ production }: { production: ProductionState }) {
               label="Tabellen-Band unter den Feeds"
               hint="Füllt den freien Platz in „Duell“ und „Haupt + 3“. Weicht der Bauchbinde."
             />
-            <Toggle
-              checked={g.hostBoard}
-              onChange={(v) => patch({ hostBoard: v })}
-              label="Tabelle als Lower Third im Kommentar-Vollbild"
-            />
           </>
         )}
       </div>

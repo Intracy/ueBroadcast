@@ -1,7 +1,7 @@
 // Kleine Helfer für Zeitanzeigen – genutzt von Server, Regie und Overlays.
 import type { TimerInfo } from './types';
 
-/** 3723400 → „1:02:03“ (mit `tenths` → „1:02:03,4“) */
+/** 3723400 → „1:02:03“ (volle Sekunden, abgeschnitten) */
 export function formatDuration(ms: number | null | undefined, tenths = false): string {
   if (ms == null || !Number.isFinite(ms)) return '–';
   const neg = ms < 0;
@@ -12,17 +12,19 @@ export function formatDuration(ms: number | null | undefined, tenths = false): s
   const s = totalSec % 60;
   const pad = (n: number) => String(n).padStart(2, '0');
   let out = h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
-  if (tenths) out += `,${Math.floor((abs % 1000) / 100)}`;
+  // Zeiten werden überall auf volle Sekunden abgeschnitten (nicht gerundet); `tenths` bleibt nur für alte Aufrufe
+  void tenths;
   return neg ? `−${out}` : out;
 }
 
-/** Delta zur PB: −12,3 s / +1:04,2 */
+/** Delta zur PB: −12 s / +1:04 */
 export function formatDelta(ms: number | null | undefined): string {
   if (ms == null || !Number.isFinite(ms)) return '';
   const sign = ms < 0 ? '−' : '+';
   const abs = Math.abs(ms);
-  if (abs < 60_000) return `${sign}${(abs / 1000).toFixed(1).replace('.', ',')} s`;
-  return `${sign}${formatDuration(abs, true)}`;
+  // Volle Sekunden, abgeschnitten
+  if (abs < 60_000) return `${sign}${Math.floor(abs / 1000)} s`;
+  return `${sign}${formatDuration(abs)}`;
 }
 
 /** Aktueller Timerstand, hochgerechnet ab dem Server-Zeitstempel. */

@@ -141,8 +141,7 @@ body {
 }
 
 /* Bauchbinde */
-.ov-lower,
-.ov-host-full {
+.ov-lower {
   position: absolute;
   left: 96px;
   bottom: 150px;
@@ -153,8 +152,7 @@ body {
   overflow: hidden;
 }
 
-.ov-lower::before,
-.ov-host-full::before {
+.ov-lower::before {
   content: '';
   position: absolute;
   left: 0;
@@ -164,8 +162,8 @@ body {
   background: var(--ev-grad-vert);
 }
 
-.ov-lower::after,
-.ov-host-full::after {
+/* Linie unten nur an der Bauchbinde, nicht am Kommentar-Namensschild */
+.ov-lower::after {
   content: '';
   position: absolute;
   left: 8px;
@@ -499,27 +497,7 @@ body {
   white-space: nowrap;
 }
 
-.ov-host-full {
-  display: flex;
-  flex-direction: column;
-}
-
-.ov-host-kicker {
-  font-size: 22px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--ev-pink-light);
-}
-
-.ov-host-names {
-  font-size: 44px;
-  font-weight: 900;
-  font-style: italic;
-}
-
-/* Tabelle im Kommentar-Vollbild: Namensschild und Bauchbinde rücken nach oben */
-.ov-host-full.raised,
+/* Mini-Tabelle unten: die Bauchbinde rückt nach oben */
 .ov-lower.raised {
   bottom: 300px;
 }

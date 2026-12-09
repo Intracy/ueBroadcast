@@ -24,6 +24,27 @@ function BoardCard({ row, onAir }: { row: BoardRow; onAir: boolean }) {
   );
 }
 
+/** Karte der Mini-Tabelle: Name voll ausgeschrieben, darunter die Wertung (gelb), darunter Sterne und Run-Zeit. */
+function StackedCard({ row, onAir }: { row: BoardRow; onAir: boolean }) {
+  const progress = row.stars ? [row.stars, row.time].filter(Boolean).join(' · ') : row.detail;
+  return (
+    <div
+      className={`ovb-card stacked ${row.active ? 'active' : ''} ${onAir ? 'on-air' : ''} ${row.rank === 1 ? 'first' : ''}`}
+    >
+      <span className="ovb-rank">
+        <RankBadge rank={row.rank} size="sm" />
+      </span>
+      <span className={`ovb-name ${row.name.length > 10 ? 'long' : ''}`}>
+        {row.active && <i className="ovb-dot" aria-hidden />}
+        <Avatar src={row.avatar} className="ovb-avatar" />
+        <span className="ovb-name-text">{row.name}</span>
+      </span>
+      <span className={`ovb-value ${row.value === '–' ? 'none' : ''}`}>{row.value}</span>
+      <span className="ovb-detail">{progress}</span>
+    </div>
+  );
+}
+
 function BoardLabel({ data, branding }: { data: BoardData; branding?: Branding }) {
   return (
     <div className={`ovb-label ${branding?.logo ? 'with-logo' : ''}`}>
@@ -108,9 +129,27 @@ export function BoardLower({
         style={{ gridTemplateColumns: `repeat(${Math.min(5, data.rows.length)}, minmax(0, 1fr))` }}
       >
         {data.rows.slice(0, 5).map((row) => (
-          <BoardCard key={row.feedId} row={row} onAir={onAir.has(row.feedId)} />
+          <StackedCard key={row.feedId} row={row} onAir={onAir.has(row.feedId)} />
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Bauchbinde der Kommentatoren: gleicher Platz wie die Mini-Tabelle. */
+export function HostNamesLower({
+  label,
+  tickerOn,
+  leaving = false,
+}: {
+  label: string;
+  tickerOn: boolean;
+  leaving?: boolean;
+}) {
+  return (
+    <div className={`ov-host-full ${tickerOn ? 'above-ticker' : ''} ${leaving ? 'leaving' : ''}`}>
+      <span className="ov-host-kicker">Kommentar</span>
+      <span className="ov-host-names">{label}</span>
     </div>
   );
 }

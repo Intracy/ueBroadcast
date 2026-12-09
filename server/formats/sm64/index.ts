@@ -24,6 +24,7 @@ function parseSnapshot(data: unknown): RunSnapshot {
     deltaMs: d.deltaMs === null ? null : typeof d.deltaMs === 'number' ? d.deltaMs : undefined,
     finalMs: typeof d.finalMs === 'number' ? d.finalMs : undefined,
     splitName: typeof d.splitName === 'string' && d.splitName.trim() ? d.splitName.trim().slice(0, 60) : undefined,
+    skippedSplit: d.skippedSplit === true ? true : undefined,
   };
 }
 

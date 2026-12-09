@@ -1072,7 +1072,7 @@ function ProductionTab({
         </fieldset>
       )}
       <fieldset>
-        <legend>Ton der Runner in OBS</legend>
+        <legend>Ton in OBS</legend>
         <p className="muted small">
           Spielton und Mikrofon der Runner liegen leiser als der Kommentar, damit die Kommentatoren darüber sprechen
           können. Wird beim Start und bei „OBS einrichten“ in OBS gesetzt.
@@ -1101,6 +1101,32 @@ function ProductionTab({
             onChange={(e) => update({ micDb: Number(e.target.value) })}
           />
         </label>
+        {draft.commentaryScene && (
+          <>
+            <label className="field" htmlFor="prod-commentary-db">
+              <span>Kommentar: {draft.commentaryDb} dB</span>
+              <input
+                id="prod-commentary-db"
+                type="range"
+                min={-20}
+                max={0}
+                step={1}
+                value={draft.commentaryDb}
+                onChange={(e) => update({ commentaryDb: Number(e.target.value) })}
+              />
+            </label>
+            <Toggle
+              checked={draft.commentaryDuck}
+              onChange={(v) => update({ commentaryDuck: v })}
+              label="Kommentar liegt über Spielton und Runnern (Ducking)"
+              hint="Solange die Kommentatoren sprechen, werden Spielton und Runner-Mikros automatisch leiser."
+            />
+            <small className="muted">
+              Der Ton der Kommentar-Szene ist zu hören, solange der Kommentar im Programm ist (Overlay oder Vollbild),
+              sonst stumm.
+            </small>
+          </>
+        )}
       </fieldset>
       {isSm64 && <ResetStatsFieldset />}
     </div>

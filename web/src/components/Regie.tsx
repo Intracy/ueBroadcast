@@ -39,6 +39,14 @@ export function Regie({ state, production, offset }: Props) {
   const previewLayout = production.layouts.find((l) => l.id === production.preview.layoutId);
   const programLayout = production.layouts.find((l) => l.id === production.program.layoutId);
   const hasBoard = !!formatUi(production.format).boardData;
+  const rulesSlides = formatUi(production.format).rulesSlides;
+  const rulesCount = rulesSlides?.length ?? 0;
+  const rulesSlide = production.graphics.rules ?? null;
+  /** Regeln: nächste Folie, nach der letzten ausblenden; zurück vor der ersten ebenfalls ausblenden */
+  const stepRules = (dir: 1 | -1) => {
+    const next = rulesSlide === null ? (dir === 1 ? 0 : null) : rulesSlide + dir;
+    send('graphics', { patch: { rules: next === null || next < 0 || next >= rulesCount ? null : next } });
+  };
   const board = withAvatars(formatUi(production.format).boardData?.(production, now, offset) ?? null, production.feeds);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(previewLayout?.slots[0]?.id ?? null);
   const [liveMonitors, setLiveMonitors] = useState<{ preview: boolean; program: boolean }>(loadLiveMonitors);
@@ -117,6 +125,14 @@ export function Regie({ state, production, offset }: Props) {
         send('graphics', { patch: { miniBoard: !production.graphics.miniBoard } });
         return;
       }
+      if (e.key.toLowerCase() === 'b' && production.commentary) {
+        send('graphics', { patch: { hostNames: !production.graphics.hostNames } });
+        return;
+      }
+      if (e.key.toLowerCase() === 'h' && rulesCount > 0) {
+        stepRules(e.shiftKey ? -1 : 1);
+        return;
+      }
       if (e.key.toLowerCase() === 'i' && hasBoard) {
         send('graphics', { patch: { soloStats: !production.graphics.soloStats } });
         return;
@@ -176,6 +192,18 @@ export function Regie({ state, production, offset }: Props) {
               <Icon name="play_arrow" filled size={32} />
               {production.stingerPlay ? 'STINGER' : 'TAKE'}
             </button>
+            {production.commentary && (
+              <button
+                className={`btn small board-btn ${production.graphics.hostNames ? 'live' : ''}`}
+                onClick={() => send('graphics', { patch: { hostNames: !production.graphics.hostNames } })}
+                title={`Bauchbinde „${production.commentary.label}“ ein- bzw. ausblenden – Taste B`}
+                aria-pressed={!!production.graphics.hostNames}
+              >
+                <Icon name="record_voice_over" size={18} />
+                Bauchbinde Kommentatoren
+                <kbd>B</kbd>
+              </button>
+            )}
             <button className="btn ghost small" onClick={() => send('preview.fromProgram')}>
               <Icon name="arrow_back" size={18} />
               Programm → Vorschau
@@ -221,6 +249,34 @@ export function Regie({ state, production, offset }: Props) {
                 <kbd>I</kbd>
               </button>
             )}
+            {rulesCount > 0 && (
+              <button
+                className={`btn small board-btn ${rulesSlide !== null ? 'live' : ''}`}
+                onClick={() => send('graphics', { patch: { rules: rulesSlide === null ? 0 : null } })}
+                title="Regeln als Vollbild-Folien ein- bzw. ausblenden"
+                aria-pressed={rulesSlide !== null}
+              >
+                <Icon name="info" size={18} />
+                {rulesSlide === null ? 'Regeln' : `Regeln ${rulesSlide + 1}/${rulesCount}`}
+              </button>
+            )}
+            {rulesSlide !== null && (
+              <div className="rules-nav">
+                <button
+                  className="btn small"
+                  onClick={() => stepRules(-1)}
+                  title="Vorige Folie – Umschalt+H"
+                  aria-label="Vorige Folie"
+                >
+                  <Icon name="arrow_back" size={18} />
+                </button>
+                <button className="btn small primary" onClick={() => stepRules(1)} title="Nächste Folie – Taste H">
+                  {rulesSlide + 1 < rulesCount ? 'Weiter' : 'Ausblenden'}
+                  <Icon name={rulesSlide + 1 < rulesCount ? 'play_arrow' : 'close'} size={18} />
+                  <kbd>H</kbd>
+                </button>
+              </div>
+            )}
             {production.autopilot && (
               <div className="chip status warn">
                 <Icon name="smart_toy" size={18} />
@@ -244,6 +300,7 @@ export function Regie({ state, production, offset }: Props) {
             eventName={production.name}
             branding={production.branding}
             hasSideBoard={hasBoard}
+            rulesSlides={rulesSlides}
             live={liveMonitors.program}
             onToggleLive={() => toggleLive('program')}
           />

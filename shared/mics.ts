@@ -53,3 +53,5 @@ export const nextMicMode = (m: MicMode): MicMode => (m === 'auto' ? 'on' : m ===
 /** Standard-Pegel in OBS (dB): Runner leiser, damit die Kommentatoren darüber sprechen können */
 export const DEFAULT_GAME_DB = -14;
 export const DEFAULT_MIC_DB = -10;
+/** Kommentar-Ton: voller Pegel am Fader (die Lautstärke selbst stellt man am Mikro bzw. per Gain in OBS ein) */
+export const DEFAULT_COMMENTARY_DB = 0;

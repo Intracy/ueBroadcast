@@ -1,7 +1,8 @@
 // Tabelle/Leaderboard als formatunabhängige Daten: Das Format liefert Zeilen und Spalten,
 // das Overlay zeichnet daraus Band, Vollbild-Grafik und Lower Third.
 
-export type BoardTone = 'good' | 'bad' | 'accent' | 'muted';
+/** gold/silver/bronze: Wertungsklassen (PRO, CHALLENGER, ROOKIE) */
+export type BoardTone = 'good' | 'bad' | 'accent' | 'muted' | 'gold' | 'silver' | 'bronze';
 
 export interface BoardCell {
   text: string;
@@ -23,6 +24,10 @@ export interface BoardRow {
   value: string;
   /** Kurzer Zusatz für kompakte Ansichten, z. B. „34/70 ★ · 28:35“ */
   detail: string;
+  /** Erreichte Sterne, z. B. „34/70 ★“ (Mini-Tabelle; fehlt: detail) */
+  stars?: string;
+  /** Aktuelle Run-Zeit, nur solange ein Run läuft */
+  time?: string;
   /** Runner ist gerade aktiv (Run läuft) */
   active: boolean;
   /** Spalten der Vollbild-Grafik */

@@ -5,7 +5,7 @@ import { send } from '../../api';
 import { DeltaText } from '../../components/bits';
 import type { FormatPanelProps } from '..';
 import type { ProductionState } from '../../../../shared/types';
-import type { BoardColumn, BoardData, BoardRow } from '../board';
+import type { BoardColumn, BoardData, BoardRow, BoardTone } from '../board';
 import { RankBadge } from '../../overlay/EventBackdrop';
 import { progressLabel } from '../../../../shared/sm64Categories';
 import { formatDeviation, formatPoints, formatRate } from '../../../../shared/sm64Score';
@@ -166,7 +166,7 @@ function ScoreTable({ rows }: { rows: Sm64LeaderboardRow[] }) {
               <tr key={row.feedId}>
                 <td>{row.rank}</td>
                 <td>{row.name}</td>
-                <td>{row.scoreClass ?? '–'}</td>
+                <td className={row.scoreClass ? `class-${CLASS_TONE[row.scoreClass]}` : ''}>{row.scoreClass ?? '–'}</td>
                 <td className="num">{formatDuration(x.bestMs, true)}</td>
                 <td className="num">{formatDuration(x.refMs === null ? null : Math.round(x.refMs), true)}</td>
                 <td
@@ -494,6 +494,8 @@ export function sm64BoardData(production: ProductionState, now: number, offset: 
       name: row.name,
       value: row.value,
       detail,
+      stars: r ? progressLabel(r.stars, r.splitIndex, s.goalStars, s.splits.length) : undefined,
+      time: active ? formatDuration(time) : undefined,
       active,
       cells: {
         status: { text: r ? PHASE_LABEL[r.phase] : '–', tone: active ? 'good' : 'muted' },
@@ -527,6 +529,9 @@ export function sm64BoardData(production: ProductionState, now: number, offset: 
   };
 }
 
+/** Farbe der Wertungsklasse: PRO Gold, CHALLENGER Silber, ROOKIE Bronze */
+const CLASS_TONE: Record<string, BoardTone> = { PRO: 'gold', CHALLENGER: 'silver', ROOKIE: 'bronze' };
+
 /** Score-Tabelle für Band, Vollbild-Grafik und Lower Third: Rang · Challenger · Klasse · Event-PB · Finishes · Punkte. */
 function scoreBoardData(s: Sm64State, now: number, offset: number): BoardData {
   const runners = new Map(s.runners.map((r) => [r.feedId, r]));
@@ -555,11 +560,13 @@ function scoreBoardData(s: Sm64State, now: number, offset: number): BoardData {
       name: row.name,
       value: row.value,
       detail,
+      stars: r ? progressLabel(r.stars, r.splitIndex, s.goalStars, s.splits.length) : undefined,
+      time: active ? formatDuration(time) : undefined,
       active,
       cells: {
         class: {
           text: row.scoreClass ?? '–',
-          tone: row.scoreClass === 'PRO' ? 'accent' : row.scoreClass ? undefined : 'muted',
+          tone: row.scoreClass ? CLASS_TONE[row.scoreClass] : 'muted',
         },
         best: { text: formatDuration(x.bestMs, true), tone: x.bestMs === null ? 'muted' : undefined },
         runs: { text: String(x.finishes) },

@@ -77,7 +77,7 @@ describe('Solo-Stats: Grafik', () => {
     const html = renderToStaticMarkup(createElement(SoloStatsLower, { data: board, feedId: 'r1', tickerOn: true }));
     expect(html).toContain('Alpha');
     expect(html).toContain('PRO');
-    expect(html).toContain('55:00,0');
+    expect(html).toContain('55:00');
     expect(html).toContain('Punkte');
     expect(html).toContain('above-ticker');
     // Unbekannter Runner: nichts

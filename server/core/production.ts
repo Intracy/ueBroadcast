@@ -20,7 +20,14 @@ import type { FeedConfig, ProductionConfig } from './config';
 import { DATA_DIR } from './config';
 import { needsPlayer } from '../../shared/streamUrl';
 import { offlineImageFor } from '../../shared/offlineImages';
-import { DEFAULT_GAME_DB, DEFAULT_MIC_DB, MIC_MODES, audibleFeeds, type MicMode } from '../../shared/mics';
+import {
+  DEFAULT_COMMENTARY_DB,
+  DEFAULT_GAME_DB,
+  DEFAULT_MIC_DB,
+  MIC_MODES,
+  audibleFeeds,
+  type MicMode,
+} from '../../shared/mics';
 import { defaultLayouts, assignFeed, emptyComposition, feedsInComposition, switchLayout } from './layouts';
 import { decideAutopilot } from './autopilot';
 import { MediaMtxMonitor, type FeedHealth } from './feedMonitor';
@@ -84,6 +91,8 @@ export class Production extends EventEmitter {
     hostBoard: false,
     miniBoard: false,
     soloStats: false,
+    rules: null,
+    hostNames: false,
     ticker: true,
     lowerThird: { visible: false, title: '', subtitle: '' },
   };
@@ -488,7 +497,9 @@ export class Production extends EventEmitter {
       if (!layout) throw new ActionError(`Unbekanntes Layout ${comp.layoutId}`);
       // Feeds, die gerade gehen, behalten ihr „zuletzt gesehen“
       this.refreshFeedFlags();
+      const wasFull = hostOf(this.program).mode === 'full';
       this.program = structuredClone(comp);
+      this.miniBoardForHost(wasFull, hostOf(this.program).mode === 'full');
       this.lastTakeAt = this.now();
       this.refreshFeedFlags();
       const host = hostOf(this.program);
@@ -516,6 +527,29 @@ export class Production extends EventEmitter {
     return this.takeInFlight;
   }
 
+  /** Mini-Tabelle und Kommentatoren-Bauchbinde vor dem Kommentar-Vollbild (beim Zurückschalten wiederhergestellt) */
+  private miniBoardBeforeHost: boolean | null = null;
+  private hostNamesBeforeHost: boolean | null = null;
+
+  /**
+   * Kommentar-Vollbild: Die Mini-Tabelle geht beim Umschalten aus (unten stehen dann die Namen der
+   * Kommentatoren) und lässt sich über den Mini-Tabellen-Knopf dazuholen. Zurück bei den Runnern gilt wieder
+   * der Stand von vorher.
+   */
+  private miniBoardForHost(wasFull: boolean, isFull: boolean): void {
+    if (!wasFull && isFull) {
+      // Im Vollbild: Namen der Kommentatoren unten, Mini-Tabelle aus
+      this.miniBoardBeforeHost = this.graphics.miniBoard;
+      this.hostNamesBeforeHost = !!this.graphics.hostNames;
+      this.graphics = { ...this.graphics, miniBoard: false, hostNames: true };
+    } else if (wasFull && !isFull) {
+      if (this.miniBoardBeforeHost !== null) this.graphics = { ...this.graphics, miniBoard: this.miniBoardBeforeHost };
+      if (this.hostNamesBeforeHost !== null) this.graphics = { ...this.graphics, hostNames: this.hostNamesBeforeHost };
+      this.miniBoardBeforeHost = null;
+      this.hostNamesBeforeHost = null;
+    }
+  }
+
   private obsError(err: unknown): void {
     this.alert('warning', `OBS: ${err instanceof Error ? err.message : String(err)}`, {
       key: 'obs-error',
@@ -525,10 +559,42 @@ export class Production extends EventEmitter {
 
   private async applyAudio(): Promise<void> {
     const { game } = this.updateAudioFlags();
+    await this.applyCommentaryAudio();
     await this.applyMics();
     // „Ton folgt Bild“ aus: Spielton bleibt, wie er in OBS eingestellt ist
     if (!this.audioFollow) return;
     await this.deps.obs.setAudible(game).catch((e) => this.obsError(e));
+  }
+
+  /** Zuletzt gefundene Ton-Quellen der Kommentar-Szene (nur fürs Protokoll) */
+  private commentaryAudioNames = '';
+
+  /**
+   * Kommentar-Ton folgt dem Kommentar-Bild: im Programm (Overlay oder Vollbild) hörbar und per Ducking über
+   * Spielton und Runner-Mikros, sonst stumm.
+   */
+  private async applyCommentaryAudio(): Promise<void> {
+    if (!this.commentary || !this.deps.obs.active) return;
+    const onAir = !!this.hostBox(this.program);
+    const audio = this.config.audio ?? {};
+    try {
+      const sources = await this.deps.obs.setCommentaryAudio(onAir, {
+        db: audio.commentaryDb ?? DEFAULT_COMMENTARY_DB,
+        duck: audio.duck !== false,
+      });
+      const names = sources.join(', ');
+      if (names !== this.commentaryAudioNames) {
+        this.commentaryAudioNames = names;
+        this.addLog(
+          'audio',
+          names
+            ? `Kommentar-Ton: ${names}`
+            : `Kommentar-Szene „${this.commentary.obsScene}“ hat keine Ton-Quelle – Kommentar bleibt stumm`,
+        );
+      }
+    } catch (err) {
+      this.obsError(err);
+    }
   }
 
   /** Runner-Mikros öffnen/schließen: Automatik folgt dem Programmbild, feste Einstellungen gehen vor. */
@@ -749,6 +815,19 @@ export class Production extends EventEmitter {
         if (typeof patch.miniBoard === 'boolean' && patch.miniBoard !== this.graphics.miniBoard) {
           this.addLog('graphics', patch.miniBoard ? 'Mini-Tabelle eingeblendet' : 'Mini-Tabelle ausgeblendet');
         }
+        if (patch.rules !== undefined) {
+          const n = patch.rules === null ? null : Number(patch.rules);
+          patch.rules = n === null || !Number.isFinite(n) ? null : Math.max(0, Math.min(19, Math.round(n)));
+          if (patch.rules !== (this.graphics.rules ?? null)) {
+            this.addLog('graphics', patch.rules === null ? 'Regeln ausgeblendet' : `Regeln: Folie ${patch.rules + 1}`);
+          }
+        }
+        if (typeof patch.hostNames === 'boolean' && patch.hostNames !== !!this.graphics.hostNames) {
+          this.addLog(
+            'graphics',
+            patch.hostNames ? 'Bauchbinde Kommentatoren eingeblendet' : 'Bauchbinde Kommentatoren ausgeblendet',
+          );
+        }
         if (typeof patch.soloStats === 'boolean' && patch.soloStats !== this.graphics.soloStats) {
           this.addLog('graphics', patch.soloStats ? 'Solo-Stats eingeblendet' : 'Solo-Stats ausgeblendet');
         }
@@ -905,7 +984,7 @@ export class Production extends EventEmitter {
       if (typeof data.autopilotLayoutId === 'string') this.autopilotLayoutId = data.autopilotLayoutId;
       // Autopilot startet aus Sicherheitsgründen immer aus.
       // Vollbild-Tabelle startet nie eingeblendet
-      if (data.graphics) this.graphics = { ...this.graphics, ...data.graphics, boardFull: false };
+      if (data.graphics) this.graphics = { ...this.graphics, ...data.graphics, boardFull: false, rules: null };
       if (Array.isArray(data.log)) this.log = data.log.slice(-MAX_LOG);
       for (const f of this.feeds) f.lastProgramAt = data.lastProgramAt?.[f.id] ?? null;
       if (data.format !== undefined) this.format.restore(data.format);

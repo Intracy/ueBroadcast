@@ -121,4 +121,6 @@ export interface RunSnapshot {
   rate?: number;
   /** Name des aktuellen Splits aus den eigenen LiveSplit-Splits des Runners */
   splitName?: string;
+  /** Im laufenden Run wurde mindestens ein Split übersprungen (LiveSplit „Skip Split“) – der Run zählt nicht */
+  skippedSplit?: boolean;
 }

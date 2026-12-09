@@ -122,9 +122,26 @@ class LiveSplitClient {
   }
 }
 
+/** Laufender Run: zuletzt gesehener Split und übersprungene Splits („Skip Split“ in LiveSplit) */
+const runState = { splitIndex: -1, skipped: new Set() };
+
 async function readSnapshot(ls) {
   const phase = (await ls.ask('getcurrenttimerphase')).trim();
   const splitIndex = Number((await ls.ask('getsplitindex')).trim());
+  if (phase === 'NotRunning' || !Number.isFinite(splitIndex) || splitIndex <= 0) {
+    runState.skipped.clear();
+  } else if (splitIndex < runState.splitIndex) {
+    // Split rückgängig gemacht: dahinter liegende Splits zählen wieder als offen
+    for (const k of [...runState.skipped]) if (k >= splitIndex) runState.skipped.delete(k);
+  } else if (splitIndex > runState.splitIndex) {
+    // Gerade abgeschlossener Split ohne Zeit = übersprungen
+    const last = await ls.ask('getlastsplittime').then(
+      (t) => t.trim(),
+      () => null, // ältere LiveSplit-Version ohne den Befehl: nicht prüfbar
+    );
+    if (last === '' || last === '-') runState.skipped.add(splitIndex - 1);
+  }
+  runState.splitIndex = Number.isFinite(splitIndex) ? splitIndex : -1;
   const currentMs = parseLiveSplitTime(await ls.ask('getcurrenttime')) ?? 0;
   let deltaMs;
   if (phase === 'Running' || phase === 'Paused' || phase === 'Ended') {
@@ -137,6 +154,7 @@ async function readSnapshot(ls) {
     if (name) snap.splitName = name;
   }
   if (phase === 'Ended') snap.finalMs = parseLiveSplitTime(await ls.ask('getfinaltime')) ?? currentMs;
+  if (runState.skipped.size > 0 && phase !== 'NotRunning') snap.skippedSplit = true;
   return snap;
 }
 

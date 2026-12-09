@@ -1,0 +1,392 @@
+/* Regeln als Folien im Vollbild (1920×1080). Elemente fliegen einzeln herein und hinaus. */
+
+.rl-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  font-family: var(--ev-font);
+  color: var(--ev-text);
+  line-height: 1.15;
+  animation: rl-fade-in 0.35s ease both;
+}
+
+.rl-stage.hiding {
+  animation: rl-fade-out 0.4s ease both;
+}
+
+.rl-slide {
+  position: absolute;
+  inset: 0;
+}
+
+/* ---------- Bewegung ---------- */
+
+.rl-el {
+  --d: 0;
+  animation: rl-in 0.75s cubic-bezier(0.18, 0.9, 0.28, 1.12) both;
+  animation-delay: calc(var(--d) * 80ms);
+}
+
+.rl-el.from-top {
+  --fx: 0px;
+  --fy: -160px;
+  --fs: 1;
+}
+
+.rl-el.from-bottom {
+  --fx: 0px;
+  --fy: 160px;
+  --fs: 1;
+}
+
+.rl-el.from-left {
+  --fx: -420px;
+  --fy: 0px;
+  --fs: 1;
+}
+
+.rl-el.from-right {
+  --fx: 420px;
+  --fy: 0px;
+  --fs: 1;
+}
+
+.rl-el.from-zoom {
+  --fx: 0px;
+  --fy: 60px;
+  --fs: 0.2;
+}
+
+.rl-slide.leaving .rl-el {
+  animation: rl-out 0.42s cubic-bezier(0.55, 0, 0.8, 0.4) both;
+  animation-delay: calc(var(--d) * 22ms);
+}
+
+@keyframes rl-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--fx), var(--fy)) scale(var(--fs));
+  }
+}
+
+@keyframes rl-out {
+  to {
+    opacity: 0;
+    transform: translate(calc(var(--fx) * -1), calc(var(--fy) * -0.6)) scale(var(--fs));
+  }
+}
+
+@keyframes rl-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rl-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* ---------- Bausteine ---------- */
+
+.rl-title {
+  margin: 0;
+  font-size: 150px;
+  line-height: 1.05;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  padding-right: 0.08em;
+  white-space: nowrap;
+  background: var(--ev-grad-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 0 #ffb985) drop-shadow(0 7px 0 #d2541f) drop-shadow(0 14px 22px rgba(0, 0, 0, 0.6));
+}
+
+.rl-title.tilt {
+  transform: rotate(-6deg);
+  font-size: 108px;
+}
+
+.rl-title.big {
+  font-size: 170px;
+}
+
+.rl-star {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  background: center / contain no-repeat;
+  filter: drop-shadow(0 0 28px rgba(255, 190, 90, 0.35));
+}
+
+.rl-star.yellow {
+  background-image: url(/design/star-yellow.webp);
+}
+
+.rl-star.orange {
+  background-image: url(/design/star-orange.webp);
+  filter: drop-shadow(0 0 28px rgba(242, 102, 47, 0.45));
+}
+
+.rl-star.pink {
+  background-image: url(/design/star-pink.webp);
+  filter: drop-shadow(0 0 28px rgba(230, 79, 210, 0.45));
+}
+
+.rl-star.purple {
+  background-image: url(/design/star-purple.webp);
+  filter: drop-shadow(0 0 24px rgba(154, 36, 214, 0.5));
+}
+
+.rl-star b {
+  /* Zahl etwas unter die Mitte, wie auf den Folien */
+  margin-top: 8%;
+  font-weight: 900;
+  line-height: 1;
+  color: #fff;
+  text-shadow:
+    5px 6px 0 rgba(60, 14, 40, 0.85),
+    0 0 18px rgba(0, 0, 0, 0.35);
+}
+
+.rl-rule {
+  height: 3px;
+  background: var(--ev-rule);
+}
+
+/* ---------- Folie 1: Die Regeln ---------- */
+
+.rl-s1 {
+  position: absolute;
+  inset: 0;
+  padding: 70px 110px 0;
+}
+
+.rl-s1 .rl-rule {
+  margin: 34px 0 60px;
+}
+
+.rl-s1-cols {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 40px;
+}
+
+.rl-s1-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 40px;
+}
+
+.rl-s1-text {
+  max-width: 470px;
+  font-size: 60px;
+  font-weight: 500;
+  text-align: center;
+  line-height: 1.22;
+}
+
+/* ---------- Folie 2: So wird gewertet ---------- */
+
+.rl-s2 {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 90px;
+}
+
+.rl-sub {
+  margin-top: 40px;
+  font-size: 60px;
+  font-weight: 400;
+}
+
+.rl-bars {
+  display: flex;
+  align-items: center;
+  margin-top: 70px;
+  margin-left: -40px;
+}
+
+.rl-bar {
+  display: grid;
+  place-items: center;
+  height: 190px;
+  padding: 0 80px;
+  transform: skewX(-12deg) rotate(-4deg);
+  box-shadow:
+    0 24px 0 rgba(120, 30, 150, 0.85),
+    0 30px 40px rgba(0, 0, 0, 0.55);
+}
+
+.rl-bar-wrap.perf {
+  position: relative;
+  z-index: 1;
+}
+
+.rl-bar-wrap.grind {
+  margin-left: -20px;
+  margin-top: 60px;
+}
+
+.rl-bar.perf {
+  width: 900px;
+  background: linear-gradient(170deg, #ff8a3a 0%, #f2662f 45%, #e64fd2 100%);
+}
+
+.rl-bar.grind {
+  width: 560px;
+  height: 170px;
+  background: linear-gradient(170deg, #b36bff 0%, #9a24d6 55%, #c54ae6 100%);
+}
+
+.rl-chrome {
+  display: inline-block;
+  transform: skewX(6deg);
+  font-size: 88px;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+  background: linear-gradient(180deg, #ffffff 0%, #eef0f4 38%, #9aa0aa 52%, #d9dce2 70%, #ffffff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 0 #4a4f58) drop-shadow(0 8px 10px rgba(0, 0, 0, 0.45));
+}
+
+.rl-bar.grind .rl-chrome {
+  font-size: 84px;
+}
+
+.rl-max {
+  display: flex;
+  align-items: center;
+  gap: 50px;
+  margin-top: 110px;
+  font-size: 110px;
+  font-weight: 500;
+}
+
+.rl-max strong {
+  font-weight: 800;
+}
+
+/* ---------- Folie 3: Performance und Grind ---------- */
+
+.rl-s3 {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 3px 1fr;
+}
+
+.rl-s3-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 110px;
+}
+
+.rl-divider {
+  align-self: center;
+  height: 82%;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.rl-s3-text {
+  margin-top: 60px;
+  font-size: 54px;
+  font-weight: 400;
+  text-align: center;
+  line-height: 1.3;
+}
+
+.rl-s3-stars {
+  display: flex;
+  align-items: flex-end;
+  gap: 40px;
+  margin-top: 70px;
+}
+
+.rl-s3-star {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  font-size: 44px;
+  font-weight: 500;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.rl-s3-grind {
+  margin-top: 90px;
+}
+
+/* ---------- Folie 4: Worauf es ankommt ---------- */
+
+.rl-s4 {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 100px;
+}
+
+.rl-s4-row {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  margin-top: 150px;
+  padding: 0 70px;
+}
+
+.rl-s4-text {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  width: 400px;
+}
+
+.rl-s4-text strong {
+  font-size: 60px;
+  font-weight: 800;
+  line-height: 1.12;
+}
+
+.rl-s4-text small {
+  font-size: 34px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--ev-muted);
+}
+
+/* Pfeil mit Verlauf Orange → Violett */
+.rl-arrow {
+  flex: none;
+  width: 220px;
+  height: 230px;
+  background: linear-gradient(90deg, rgba(242, 102, 47, 0) 0%, #f2662f 30%, #e64fd2 65%, #8b3df0 100%);
+  clip-path: polygon(0 32%, 62% 32%, 62% 0, 100% 50%, 62% 100%, 62% 68%, 0 68%);
+  filter: drop-shadow(0 0 20px rgba(230, 79, 210, 0.6));
+}
+
+.rl-s4 .rl-title {
+  font-size: 128px;
+}
+
+.rl-s3 .rl-s3-col:first-child {
+  padding-top: 130px;
+}

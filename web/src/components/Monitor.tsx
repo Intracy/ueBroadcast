@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import type {
   Branding,
   CommentaryInfo,
@@ -13,9 +13,10 @@ import { CamVideo, useCommentaryCam } from './CommentaryCam';
 import { DeltaText, TimerText } from './bits';
 import { LiveFeed, canShowLive, OfflineImage, feedOffline } from './LiveFrame';
 import type { BoardData } from '../formats/board';
-import { BoardFull, BoardLower, BoardStrip, SoloStatsLower } from '../overlay/Boards';
+import { BoardFull, BoardLower, BoardStrip, HostNamesLower, SoloStatsLower } from '../overlay/Boards';
 import { LOWER_BOARD_EXIT_MS, fullBoardExitMs, usePresence } from '../overlay/presence';
 import { Backdrop } from '../overlay/EventBackdrop';
+import { RulesStage } from '../overlay/RulesStage';
 import { Avatar } from './Avatar';
 import { backdropSpots, coveredAreas, soloFeedId } from '../overlay/backdrop';
 
@@ -46,6 +47,8 @@ interface Props {
   branding?: Branding;
   /** Format hat eine Seiten-Tabelle (für die Logo-Platzierung) */
   hasSideBoard?: boolean;
+  /** Regel-Folien des Formats (nur im Programm-Monitor) */
+  rulesSlides?: ComponentType[];
 }
 
 /** Vorschau/Programm-Monitor: zeigt das Layout mit den belegten Slots, auf Wunsch mit Live-Bild. */
@@ -70,6 +73,7 @@ export function Monitor({
   eventName = '',
   branding = {},
   hasSideBoard = false,
+  rulesSlides,
 }: Props) {
   const title = kind === 'program' ? 'Programm' : 'Vorschau';
   const host = hostOf(comp);
@@ -86,6 +90,7 @@ export function Monitor({
     !graphics.miniBoard &&
     !soloId &&
     host.mode !== 'full' &&
+    !(graphics.hostNames && commentary) &&
     !graphics.lowerThird.visible
       ? boardBand(layout, tickerOn)
       : null;
@@ -93,12 +98,24 @@ export function Monitor({
     !!board &&
     !fullBoard &&
     !soloId &&
-    ((!!graphics?.hostBoard && host.mode === 'full' && !!box) ||
-      (!!graphics?.miniBoard && (host.mode === 'full' || (layout?.slots.length ?? 0) > 0)));
+    !!graphics?.miniBoard &&
+    (host.mode === 'full' || (layout?.slots.length ?? 0) > 0);
   // Wie in OBS: nach dem Ausblenden noch kurz zeigen (Herausanimieren)
   const fullP = usePresence(fullBoard ? 'on' : null, fullBoardExitMs(board?.rows.length ?? 8));
   const lowerP = usePresence(lowerBoard ? 'on' : null, LOWER_BOARD_EXIT_MS);
   const soloP = usePresence(soloId, LOWER_BOARD_EXIT_MS);
+  // Bauchbinde der Kommentatoren (nur Programm, wie im Overlay)
+  const pause = host.mode !== 'full' && (!layout || layout.slots.length === 0);
+  const hostNames =
+    kind === 'program' &&
+    !!commentary &&
+    !!graphics?.hostNames &&
+    !pause &&
+    !lowerBoard &&
+    !soloId &&
+    !fullBoard &&
+    !graphics.lowerThird.visible;
+  const namesP = usePresence(hostNames ? 'on' : null, LOWER_BOARD_EXIT_MS);
   // Live-Bild-Schalter auch in der Simulation, sobald Runner Links hinterlegt haben
   const hasLinks = [...feeds.values()].some((f) => !!f.previewUrl);
   const onAir = new Set(Object.values(comp.slots).filter((f): f is string => !!f));
@@ -236,6 +253,16 @@ export function Monitor({
             {fullP.value && (
               <BoardFull data={board} eventName={eventName} onAir={onAir} branding={branding} leaving={fullP.leaving} />
             )}
+          </OverlayStage>
+        )}
+        {namesP.value && commentary && (
+          <OverlayStage>
+            <HostNamesLower label={commentary.label} tickerOn={tickerOn} leaving={namesP.leaving} />
+          </OverlayStage>
+        )}
+        {kind === 'program' && rulesSlides && (
+          <OverlayStage>
+            <RulesStage slide={graphics?.rules ?? null} slides={rulesSlides} branding={branding} />
           </OverlayStage>
         )}
       </div>

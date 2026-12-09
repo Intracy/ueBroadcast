@@ -33,6 +33,12 @@ export interface EngineOptions {
 interface RunFlags {
   endphase: boolean;
   pbPace: boolean;
+  /** Im Run wurde ein Split übersprungen – er zählt nicht */
+  skipped?: boolean;
+  /** PB vor dem Zieleinlauf (falls das Ziel in LiveSplit rückgängig gemacht wird) */
+  pbBefore?: number | null;
+  /** Ziel gemeldet, ohne dass der Run verfolgt wurde – nur einmal melden */
+  ignoredEnd?: boolean;
 }
 
 const localDay = (ts: number) => {
@@ -148,10 +154,20 @@ export class Sm64Engine {
       }
       case 'Running':
       case 'Paused': {
-        if (!wasActive) {
+        // Letzten Split in LiveSplit rückgängig gemacht: Ziel zurücknehmen, der Run läuft weiter
+        if (
+          r.phase === 'finished' &&
+          snap.splitIndex > 0 &&
+          r.lastFinishMs !== null &&
+          snap.currentMs >= r.lastFinishMs - 2000
+        ) {
+          this.revertFinish(r, now);
+          significant = true;
+        } else if (!wasActive) {
           this.startRun(r, now);
           significant = true;
         }
+        if (snap.skippedSplit) this.runFlags(r).skipped = true;
         const target = Math.max(0, Math.min(n - 1, snap.splitIndex));
         if (target > r.splitIndex) {
           for (let k = r.splitIndex; k < target; k++) {
@@ -176,17 +192,65 @@ export class Sm64Engine {
         break;
       }
       case 'Ended': {
-        if (r.phase !== 'finished') {
-          if (!wasActive) this.startRun(r, now);
-          for (let k = r.splitIndex; k < n; k++)
-            this.completeSplit(r, k, snap.currentMs, k === n - 1 ? snap.deltaMs : undefined);
-          this.finish(r, snap.finalMs ?? snap.currentMs, now);
-          significant = true;
+        if (r.phase === 'finished') break;
+        const flags = this.runFlags(r);
+        if (!wasActive) {
+          // Ziel ohne verfolgten Run (z. B. altes Ergebnis in LiveSplit oder Relay erst im Ziel verbunden):
+          // nicht werten, die Regie kann ihn bei Bedarf nachtragen
+          if (!flags.ignoredEnd) {
+            flags.ignoredEnd = true;
+            this.ctx.alert(
+              'warning',
+              `${r.name}: LiveSplit meldet ein Ziel (${formatDuration(snap.finalMs ?? snap.currentMs)}), der Run wurde aber nicht verfolgt – zählt nicht, bei Bedarf unter „Runs“ nachtragen`,
+              { feedId: r.feedId, key: `untracked-end-${r.feedId}`, cooldownMs: 10 * 60_000 },
+            );
+          }
+          break;
         }
+        if (flags.skipped || snap.skippedSplit) {
+          // Nicht alle Splits gespielt: wie ein Reset, der Run zählt nicht
+          this.ctx.alert('warning', `${r.name}: Run mit übersprungenem Split beendet – zählt nicht`, {
+            feedId: r.feedId,
+          });
+          this.reset(r);
+          flags.ignoredEnd = true;
+          significant = true;
+          break;
+        }
+        for (let k = r.splitIndex; k < n; k++)
+          this.completeSplit(r, k, snap.currentMs, k === n - 1 ? snap.deltaMs : undefined);
+        this.finish(r, snap.finalMs ?? snap.currentMs, now);
+        significant = true;
         break;
       }
     }
     return significant;
+  }
+
+  private runFlags(r: Sm64Runner): RunFlags {
+    let flags = this.flags.get(r.feedId);
+    if (!flags) {
+      flags = { endphase: false, pbPace: false };
+      this.flags.set(r.feedId, flags);
+    }
+    return flags;
+  }
+
+  /** Ziel in LiveSplit rückgängig gemacht: gewerteten Run wieder entfernen, Run läuft im letzten Split weiter. */
+  private revertFinish(r: Sm64Runner, now: number): void {
+    const flags = this.runFlags(r);
+    const last = this.runs
+      .filter((x) => x.feedId === r.feedId && x.source !== 'admin')
+      .reduce<Sm64Run | null>((acc, x) => (!acc || x.at >= acc.at ? x : acc), null);
+    if (last) {
+      this.runs = this.runs.filter((x) => x !== last);
+      this.afterRunsChanged([r.feedId], { [r.feedId]: -1 });
+    }
+    if (flags.pbBefore !== undefined) r.pbMs = flags.pbBefore;
+    r.phase = 'running';
+    r.splitIndex = this.splits.length;
+    r.at = now;
+    this.ctx.log('run', `${r.name}: Ziel in LiveSplit zurückgenommen – Run läuft weiter, zählt noch nicht`);
   }
 
   private startRun(r: Sm64Runner, now: number): void {
@@ -250,6 +314,7 @@ export class Sm64Engine {
   }
 
   private finish(r: Sm64Runner, ms: number, now: number): void {
+    this.runFlags(r).pbBefore = r.pbMs;
     r.phase = 'finished';
     r.currentMs = ms;
     r.at = now;

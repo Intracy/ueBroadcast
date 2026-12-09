@@ -14,6 +14,8 @@
   --ev-orange: #f2662f;
   --ev-amber: #ffa83a;
   --ev-gold: #ffd23c;
+  --ev-silver: #a9b6c6;
+  --ev-bronze: #d98b4e;
   --ev-pink: #e64fd2;
   --ev-pink-light: #f5a3f2;
   --ev-violet: #b83ff2;
@@ -355,8 +357,17 @@
   color: var(--ev-bad);
 }
 
-.ovb-solo-stat.accent span {
+.ovb-solo-stat.accent span,
+.ovb-solo-stat.gold span {
   color: var(--ev-gold);
+}
+
+.ovb-solo-stat.silver span {
+  color: var(--ev-silver);
+}
+
+.ovb-solo-stat.bronze span {
+  color: var(--ev-bronze);
 }
 
 .ovb-label {
@@ -546,6 +557,44 @@
   text-overflow: ellipsis;
 }
 
+/* Mini-Tabelle: Name voll ausgeschrieben, darunter Wertung (gelb), darunter Sterne und Run-Zeit */
+.ovb-card.stacked {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
+  row-gap: 1px;
+  padding: 6px 12px 6px 10px;
+}
+
+.ovb-card.stacked .ovb-rank {
+  grid-row: 1 / span 3;
+}
+
+.ovb-card.stacked .ovb-name {
+  font-size: 22px;
+}
+
+.ovb-card.stacked .ovb-name.long {
+  font-size: 20px;
+}
+
+.ovb-card.stacked .ovb-name-text {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.ovb-card.stacked .ovb-value {
+  grid-column: 2;
+  font-size: 20px;
+  line-height: 1.15;
+  text-align: left;
+}
+
+.ovb-card.stacked .ovb-detail {
+  grid-column: 2;
+  font-size: 16px;
+  line-height: 1.15;
+}
+
 .one-row .ovb-card {
   row-gap: 6px;
 }
@@ -567,6 +616,76 @@
   background: var(--ev-good);
   box-shadow: 0 0 10px rgba(98, 232, 160, 0.85);
   vertical-align: middle;
+}
+
+/* Bauchbinde der Kommentatoren (Overlay und Regie-Monitor) */
+.ov-host-full {
+  position: absolute;
+  left: 96px;
+  padding: 0 40px 0 34px;
+  background: var(--ev-panel);
+  border-radius: 12px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  font-family: var(--ev-font);
+  color: var(--ev-text);
+  line-height: normal;
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  /* Lower Third: gleicher Platz wie die Mini-Tabelle (.ovb-lower) */
+  bottom: 40px;
+  box-sizing: border-box;
+  height: 118px;
+  /* Kommt kurz nach dem Herauslaufen der Tabelle */
+  animation: ov-host-in 0.45s ease 0.3s both;
+}
+
+.ov-host-full.above-ticker {
+  bottom: 96px;
+}
+
+.ov-host-full.leaving {
+  animation: ov-host-out 0.42s ease both;
+}
+
+@keyframes ov-host-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes ov-host-out {
+  to {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+.ov-host-kicker {
+  font-size: 22px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--ev-pink-light);
+}
+
+.ov-host-names {
+  font-size: 44px;
+  font-weight: 900;
+  font-style: italic;
+}
+
+.ov-host-full::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  background: var(--ev-grad-vert);
 }
 
 /* ---------- Vollbild-Tabelle ---------- */
@@ -741,8 +860,18 @@
   color: var(--ev-bad);
 }
 
-.ovb-table .accent {
+.ovb-table .accent,
+.ovb-table .gold {
   color: var(--ev-gold);
+}
+
+/* Wertungsklassen: CHALLENGER Silber, ROOKIE Bronze */
+.ovb-table .silver {
+  color: var(--ev-silver);
+}
+
+.ovb-table .bronze {
+  color: var(--ev-bronze);
 }
 
 .ovb-table .muted {

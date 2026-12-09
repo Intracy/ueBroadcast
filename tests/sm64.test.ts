@@ -101,6 +101,59 @@ describe('SM64-Run-Logik', () => {
     expect(engine.leaderboard().map((r) => r.feedId)).toEqual(['r2', 'r1']);
   });
 
+  it('wertet nur durchgespielte Runs: Reset und übersprungene Splits zählen nicht', () => {
+    const { engine, alerts } = setup();
+    // Reset bei 40 Sternen: kein Run
+    engine.applySnapshot('r1', { phase: 'Running', splitIndex: 0, currentMs: 0 }, 'relay');
+    engine.applySnapshot('r1', { phase: 'Running', splitIndex: 10, currentMs: 1_500_000 }, 'relay');
+    engine.applySnapshot('r1', { phase: 'NotRunning', splitIndex: -1, currentMs: 0 }, 'relay');
+    expect(engine.runs).toHaveLength(0);
+    // Split übersprungen und trotzdem ins Ziel: kein Run
+    engine.applySnapshot('r1', { phase: 'Running', splitIndex: 0, currentMs: 0 }, 'relay');
+    engine.applySnapshot('r1', { phase: 'Running', splitIndex: 5, currentMs: 700_000, skippedSplit: true }, 'relay');
+    engine.applySnapshot(
+      'r1',
+      { phase: 'Ended', splitIndex: 17, currentMs: 2_900_000, finalMs: 2_900_000, skippedSplit: true },
+      'relay',
+    );
+    expect(engine.runs).toHaveLength(0);
+    expect(engine.runner('r1').finishedRuns).toBe(0);
+    expect(alerts.some((a) => a.text.includes('übersprungenem Split'))).toBe(true);
+    // Weitere Ziel-Meldungen desselben Laufs zählen auch nicht
+    engine.applySnapshot('r1', { phase: 'Ended', splitIndex: 17, currentMs: 2_900_000, finalMs: 2_900_000 }, 'relay');
+    expect(engine.runs).toHaveLength(0);
+    // Vollständiger Run: zählt
+    engine.applySnapshot('r1', { phase: 'NotRunning', splitIndex: -1, currentMs: 0 }, 'relay');
+    engine.applySnapshot('r1', { phase: 'Running', splitIndex: 0, currentMs: 0 }, 'relay');
+    engine.applySnapshot('r1', { phase: 'Ended', splitIndex: 17, currentMs: 3_100_000, finalMs: 3_100_000 }, 'relay');
+    expect(engine.runs).toHaveLength(1);
+    expect(engine.runner('r1').finishedRuns).toBe(1);
+  });
+
+  it('wertet kein Ziel, dessen Run nicht verfolgt wurde', () => {
+    const { engine, alerts } = setup();
+    // Relay verbindet sich erst, als LiveSplit schon im Ziel steht
+    engine.applySnapshot('r1', { phase: 'Ended', splitIndex: 17, currentMs: 2_800_000, finalMs: 2_800_000 }, 'relay');
+    expect(engine.runs).toHaveLength(0);
+    expect(engine.runner('r1').pbMs).toBe(3_000_000);
+    expect(alerts.filter((a) => a.text.includes('nicht verfolgt'))).toHaveLength(1);
+  });
+
+  it('nimmt das Ziel zurück, wenn der letzte Split in LiveSplit rückgängig gemacht wird', () => {
+    const { engine } = setup();
+    engine.applySnapshot('r1', { phase: 'Running', splitIndex: 0, currentMs: 0 }, 'relay');
+    engine.applySnapshot('r1', { phase: 'Ended', splitIndex: 17, currentMs: 2_950_000, finalMs: 2_950_000 }, 'relay');
+    expect(engine.runs).toHaveLength(1);
+    expect(engine.runner('r1').pbMs).toBe(2_950_000);
+    // Versehentlicher Split: zurück in den letzten Split, dann Reset
+    engine.applySnapshot('r1', { phase: 'Running', splitIndex: 16, currentMs: 2_952_000 }, 'relay');
+    expect(engine.runs).toHaveLength(0);
+    expect(engine.runner('r1')).toMatchObject({ phase: 'running', finishedRuns: 0, pbMs: 3_000_000 });
+    engine.applySnapshot('r1', { phase: 'NotRunning', splitIndex: -1, currentMs: 0 }, 'relay');
+    expect(engine.runs).toHaveLength(0);
+    expect(engine.eventBest).toBeNull();
+  });
+
   it('meldet PB-Pace und Endphase je Run nur einmal', () => {
     const { engine, alerts } = setup();
     engine.applySnapshot('r1', { phase: 'Running', splitIndex: 0, currentMs: 0 }, 'relay');
@@ -233,6 +286,7 @@ describe('Tabelle', () => {
     const { engine } = setup();
     engine.applySnapshot('r2', { phase: 'Running', splitIndex: 6, currentMs: 900_000 }, 'relay');
     expect(engine.leaderboard().map((r) => r.value)).toEqual(['–', '–']);
+    engine.applySnapshot('r1', { phase: 'Running', splitIndex: 0, currentMs: 0 }, 'relay');
     engine.applySnapshot('r1', { phase: 'Ended', splitIndex: 17, currentMs: 3_100_000, finalMs: 3_100_000 }, 'relay');
     const [first, second] = engine.leaderboard();
     expect(first.value).toMatch(/^51:40/);

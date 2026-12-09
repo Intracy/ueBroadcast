@@ -5,7 +5,6 @@ import { CORNER_LABEL, hostOf } from '../../../shared/host';
 import { send } from '../api';
 import { Icon } from '../theme/Icon';
 import { CamVideo, startCam, useCommentaryCam } from './CommentaryCam';
-import { formatUi } from '../formats';
 
 // ------------------------------------------------------------------ Bedienleiste
 
@@ -19,7 +18,6 @@ const CORNER_ICON: Record<Corner, string> = { tl: '↖', tr: '↗', bl: '↙', b
 
 export function CommentaryBar({ production, obs }: { production: ProductionState; obs?: ObsStatus }) {
   const c = production.commentary;
-  const hasBoard = !!formatUi(production.format).boardData;
   const obsLive = obs?.mode === 'obs' && obs.connected;
   const cam = useCommentaryCam(!!c, !obsLive || !!obs?.virtualCam);
   const preview = hostOf(production.preview);
@@ -129,16 +127,6 @@ export function CommentaryBar({ production, obs }: { production: ProductionState
           >
             {program.mode === 'pip' ? 'Overlay ausblenden' : 'Overlay einblenden'}
           </button>
-          {hasBoard && (
-            <label className="inline-check" title="Tabelle als Lower Third, solange der Kommentar im Vollbild ist">
-              <input
-                type="checkbox"
-                checked={production.graphics.hostBoard}
-                onChange={(e) => send('graphics', { patch: { hostBoard: e.target.checked } })}
-              />
-              Tabelle als Lower Third im Vollbild
-            </label>
-          )}
         </div>
       </div>
     </section>

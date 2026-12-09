@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { WebSocketServer } from 'ws';
 import type { AddressInfo } from 'node:net';
-import { ObsController, MIC_SCENE, micInputName } from '../server/obs/obsController';
+import { ObsController, DUCK_FILTER, MIC_SCENE, micInputName } from '../server/obs/obsController';
 
 // Minimaler obs-websocket-v5-Nachbau: Szenen, Quellen, Szenen-Elemente, Stummschaltung
 function fakeObs() {
@@ -10,7 +10,8 @@ function fakeObs() {
     string,
     Array<{ sceneItemId: number; sourceName: string; enabled: boolean; transform: any }>
   >();
-  const inputs = new Map<string, { kind: string; settings: any; muted: boolean }>();
+  const inputs = new Map<string, { kind: string; settings: any; muted: boolean; volumeDb?: number }>();
+  const filters = new Map<string, { kind: string; settings: any; enabled: boolean }>();
   let nextId = 1;
   scenes.set('Szene', []);
   let program = 'Szene';
@@ -41,7 +42,13 @@ function fakeObs() {
         return { sceneItemId: id };
       }
       case 'GetSceneItemList':
-        return { sceneItems: scenes.get(d.sceneName)!.map((i, k) => ({ ...i, sceneItemIndex: k })) };
+        return {
+          sceneItems: scenes.get(d.sceneName)!.map((i, k) => ({
+            ...i,
+            sceneItemIndex: k,
+            inputKind: inputs.get(i.sourceName)?.kind ?? null,
+          })),
+        };
       case 'CreateSceneItem': {
         const id = nextId++;
         scenes
@@ -72,6 +79,27 @@ function fakeObs() {
         return {};
       case 'SetInputMute':
         inputs.get(d.inputName)!.muted = d.inputMuted;
+        return {};
+      case 'SetInputVolume':
+        inputs.get(d.inputName)!.volumeDb = d.inputVolumeDb;
+        return {};
+      case 'GetSourceFilter': {
+        const f = filters.get(`${d.sourceName}|${d.filterName}`);
+        if (!f) throw new Error('kein Filter');
+        return { filterKind: f.kind, filterSettings: f.settings, filterEnabled: f.enabled };
+      }
+      case 'CreateSourceFilter':
+        filters.set(`${d.sourceName}|${d.filterName}`, {
+          kind: d.filterKind,
+          settings: d.filterSettings,
+          enabled: true,
+        });
+        return {};
+      case 'SetSourceFilterSettings':
+        Object.assign(filters.get(`${d.sourceName}|${d.filterName}`)!.settings, d.filterSettings);
+        return {};
+      case 'SetSourceFilterEnabled':
+        filters.get(`${d.sourceName}|${d.filterName}`)!.enabled = d.filterEnabled;
         return {};
       case 'PressInputPropertiesButton':
         return {};
@@ -110,7 +138,11 @@ function fakeObs() {
         ws.send(JSON.stringify({ op: 9, d: { requestId: m.d.requestId, results: m.d.requests.map(run) } }));
     });
   });
-  return { wss, scenes, inputs };
+  const addInput = (sceneName: string, inputName: string, kind: string) => {
+    inputs.set(inputName, { kind, settings: {}, muted: false });
+    scenes.get(sceneName)!.push({ sceneItemId: nextId++, sourceName: inputName, enabled: true, transform: {} });
+  };
+  return { wss, scenes, inputs, filters, addInput, program: () => program };
 }
 
 describe('OBS: Runner-Mikros', () => {
@@ -229,5 +261,102 @@ describe('OBS einrichten: robust und als Preset', () => {
     // Elemente verweisen auf vorhandene Quellen
     const uuids = new Set(p.sources.map((s) => s.uuid));
     for (const it of a.settings.items) expect(uuids.has(it.source_uuid)).toBe(true);
+  });
+});
+
+describe('OBS: Kommentar-Szene läuft dauerhaft', () => {
+  it('bleibt in beiden Programm-Szenen eingeschaltet und wird außerhalb des Bilds geparkt', async () => {
+    const fake = fakeObs();
+    fake.scenes.set('Kommentar', []);
+    await new Promise((r) => fake.wss.once('listening', r));
+    const port = (fake.wss.address() as AddressInfo).port;
+    const obs = new ObsController(`ws://127.0.0.1:${port}`);
+    obs.setSpec({
+      feeds: [{ id: 'r1', label: 'Eins', source: { kind: 'browser', url: 'https://vdo.ninja/?view=a' } }],
+      overlayUrl: 'http://x/overlay.html?view=program',
+      backgroundUrl: 'http://x/overlay.html?view=background',
+      extraSources: [],
+      commentaryScene: 'Kommentar',
+    });
+    obs.start();
+    for (let i = 0; i < 50 && !obs.status.connected; i++) await new Promise((r) => setTimeout(r, 50));
+    await obs.setup();
+    const item = (scene: string) => fake.scenes.get(scene)!.find((i) => i.sourceName === 'Kommentar')!;
+    // Gleich beim Einrichten eingeschaltet
+    expect(item('ueB Programm A').enabled).toBe(true);
+    expect(item('ueB Programm B').enabled).toBe(true);
+
+    const single = { id: 'single', name: 'Einzel', slots: [{ id: 'main', x: 0, y: 0, w: 1, h: 1 }] } as any;
+    const comp = { layoutId: 'single', slots: { main: 'r1' } } as any;
+    // Kommentar aus: eingeschaltet, aber rechts neben der 1920er-Leinwand
+    await obs.applyProgram(single, comp, null);
+    const off = item(fake.program());
+    expect(off.enabled).toBe(true);
+    expect(off.transform.positionX).toBeGreaterThanOrEqual(1920);
+    // Kommentar an (Bild-im-Bild unten rechts): an seinem Platz im Bild
+    await obs.applyProgram(single, comp, { x: 0.7, y: 0.65, w: 0.28, h: 0.3 });
+    const on = item(fake.program());
+    expect(on.enabled).toBe(true);
+    expect(on.transform.positionX).toBe(Math.round(0.7 * 1920));
+    expect(on.transform.boundsWidth).toBe(Math.round(0.28 * 1920));
+    // Und wieder aus: geparkt, nicht ausgeschaltet
+    await obs.applyProgram(single, comp, null);
+    expect(item(fake.program())).toMatchObject({ enabled: true });
+    expect(item(fake.program()).transform.positionX).toBeGreaterThanOrEqual(1920);
+    obs.stop();
+    fake.wss.close();
+  });
+});
+
+describe('OBS: Kommentar-Ton', () => {
+  it('ist nur im Programm hörbar und drückt dann Spielton und Runner-Mikros herunter', async () => {
+    const fake = fakeObs();
+    fake.scenes.set('Kommentar', []);
+    fake.addInput('Kommentar', 'Kamera', 'av_capture_input_v2');
+    fake.addInput('Kommentar', 'Kommentar-Mikro', 'coreaudio_input_capture');
+    await new Promise((r) => fake.wss.once('listening', r));
+    const port = (fake.wss.address() as AddressInfo).port;
+    const obs = new ObsController(`ws://127.0.0.1:${port}`);
+    obs.setSpec({
+      feeds: [
+        {
+          id: 'r1',
+          label: 'Eins',
+          source: { kind: 'browser', url: 'https://vdo.ninja/?view=a' },
+          micUrl: 'https://vdo.ninja/?view=a_mic&novideo',
+        },
+      ],
+      overlayUrl: 'http://x/overlay.html?view=program',
+      backgroundUrl: 'http://x/overlay.html?view=background',
+      extraSources: [],
+      commentaryScene: 'Kommentar',
+    });
+    obs.start();
+    for (let i = 0; i < 50 && !obs.status.connected; i++) await new Promise((r) => setTimeout(r, 50));
+    await obs.setup();
+
+    // Kommentar im Programm: Mikro offen mit Pegel, Kamera unberührt, Ducking auf Spielton und Runner-Mikro
+    const found = await obs.setCommentaryAudio(true, { db: -2, duck: true });
+    expect(found).toEqual(['Kommentar-Mikro']);
+    expect(fake.inputs.get('Kommentar-Mikro')).toMatchObject({ muted: false, volumeDb: -2 });
+    expect(fake.inputs.get('Kamera')!.volumeDb).toBeUndefined();
+    for (const src of ['ueB Feed r1', micInputName('r1')]) {
+      const f = fake.filters.get(`${src}|${DUCK_FILTER}`)!;
+      expect(f.kind).toBe('compressor_filter');
+      expect(f.settings.sidechain_source).toBe('Kommentar-Mikro');
+      expect(f.enabled).toBe(true);
+    }
+
+    // Kommentar nicht im Programm: stumm, Ducking aus
+    await obs.setCommentaryAudio(false, { db: -2, duck: true });
+    expect(fake.inputs.get('Kommentar-Mikro')!.muted).toBe(true);
+    expect(fake.filters.get(`ueB Feed r1|${DUCK_FILTER}`)!.enabled).toBe(false);
+
+    // Ducking abgeschaltet: Kommentar hörbar, Spielton bleibt unangetastet
+    await obs.setCommentaryAudio(true, { db: 0, duck: false });
+    expect(fake.inputs.get('Kommentar-Mikro')).toMatchObject({ muted: false, volumeDb: 0 });
+    expect(fake.filters.get(`ueB Feed r1|${DUCK_FILTER}`)!.enabled).toBe(false);
+    await obs.stop();
+    fake.wss.close();
   });
 });

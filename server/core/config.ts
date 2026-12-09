@@ -120,7 +120,14 @@ export interface ProductionConfig {
   autopilot?: { layoutId?: string; minHoldSec?: number };
   twitch?: { autoMarkers?: boolean };
   /** Pegel in OBS (dB): Spielton und Mikro der Runner, damit der Kommentar darüber liegt */
-  audio?: { gameDb?: number; micDb?: number };
+  audio?: {
+    gameDb?: number;
+    micDb?: number;
+    /** Pegel der Ton-Quellen in der Kommentar-Szene */
+    commentaryDb?: number;
+    /** Kommentar drückt Spielton und Runner-Mikros herunter (Standard: an) */
+    duck?: boolean;
+  };
   /** Konfiguration für das Format-Modul */
   formatConfig?: Record<string, unknown>;
   /** Logos und Pausentext der Sendegrafik */

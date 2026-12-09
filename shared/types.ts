@@ -128,6 +128,10 @@ export interface GraphicsState {
   miniBoard: boolean;
   /** Solo-Stats: Tabellenzeile des Runners als Lower Third, solange nur er im Bild ist (Einzelansicht) */
   soloStats: boolean;
+  /** Bauchbinde mit den Namen der Kommentatoren (im Kommentar-Vollbild automatisch an) */
+  hostNames?: boolean;
+  /** Regeln als Vollbild-Folien: aktuelle Folie (ab 0), null = ausgeblendet */
+  rules?: number | null;
   ticker: boolean;
   lowerThird: LowerThird;
 }
