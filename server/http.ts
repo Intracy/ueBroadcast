@@ -8,6 +8,8 @@ import { WEB_DIST_DIR } from './core/config';
 import type { UebApp } from './core/app';
 import { ActionError } from './formats/types';
 import { embedPage } from './embedPage';
+import { buildObsPreset } from './obs/preset';
+import { DEFAULT_GAME_DB, DEFAULT_MIC_DB } from '../shared/mics';
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -106,6 +108,23 @@ export function createHttpServer(app: UebApp): Server {
         return;
       }
       if (path === '/api/settings' && req.method === 'GET') return sendJson(res, 200, app.getSettings());
+      if (path === '/api/obs/preset' && req.method === 'GET') {
+        // Fertige OBS-Szenensammlung zum Importieren
+        const spec = app.obs.currentSpec;
+        if (!spec || !app.active) return sendJson(res, 409, { error: 'Keine Produktion aktiv' });
+        const audio = app.active.config.audio ?? {};
+        const preset = buildObsPreset(spec, {
+          name: `ueBroadcast – ${app.active.config.name}`,
+          gameDb: audio.gameDb ?? DEFAULT_GAME_DB,
+          micDb: audio.micDb ?? DEFAULT_MIC_DB,
+        });
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Disposition': `attachment; filename="ueBroadcast-OBS-${app.active.config.id}.json"`,
+        });
+        res.end(JSON.stringify(preset, null, 2));
+        return;
+      }
       if (path === '/api/obs/scenes' && req.method === 'GET') {
         if (!app.obs.active) return sendJson(res, 409, { error: 'OBS ist nicht verbunden' });
         return sendJson(res, 200, { scenes: await app.obs.listScenes() });

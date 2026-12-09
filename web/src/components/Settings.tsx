@@ -1152,6 +1152,32 @@ function ObsTab({
         </div>
       </fieldset>
 
+      <fieldset className="span-2">
+        <legend>Einrichten</legend>
+        <p className="small">
+          <strong>Weg 1 – per WebSocket (empfohlen):</strong> OBS → Werkzeuge → WebSocket-Servereinstellungen →
+          „WebSocket-Server aktivieren“. Läuft OBS auf diesem Mac, unten als Adresse <code>ws://localhost:4455</code>{' '}
+          eintragen (nicht die angezeigte Server-IP), Passwort übernehmen, speichern – dann oben „OBS einrichten“. Das
+          legt in deiner bestehenden Szenensammlung alles an.
+        </p>
+        <p className="small">
+          <strong>Weg 2 – Preset importieren:</strong> Die Datei unten in OBS über Szenensammlung → Importieren laden
+          und auswählen. Sie enthält die Programm-Szenen, alle Runner-Quellen und Mikros, Hintergrund und Overlay. Die
+          Kommentar-Szene ist darin leer – Kamera(s) einfügen. Danach trotzdem einmal per WebSocket verbinden: Darüber
+          schaltet die Regie.
+        </p>
+        <p className="small muted">
+          Videos (Pause, Starting Soon) und der Stinger laufen im Overlay mit – in OBS ist dafür nichts einzurichten.
+          Den Stinger-Ton schickt das Overlay über den OBS-Mixer („ueB Overlay“).
+        </p>
+        <div className="row">
+          <a className="btn tonal small" href="/api/obs/preset" download>
+            <Icon name="save" size={18} />
+            OBS-Preset herunterladen
+          </a>
+        </div>
+      </fieldset>
+
       <fieldset>
         <legend>Verbindung</legend>
         <label className="field" htmlFor="obs-url">

@@ -35,6 +35,18 @@ export interface ObsSetupSpec {
 
 type Req = { requestType: string; requestData?: Record<string, unknown> };
 
+/** „OBS einrichten“ mit einzelnen fehlgeschlagenen Schritten */
+export class ObsSetupError extends Error {
+  constructor(
+    readonly problems: string[],
+    readonly notes: string[],
+  ) {
+    super(
+      `OBS eingerichtet, aber ${problems.length === 1 ? 'ein Schritt' : `${problems.length} Schritte`} fehlgeschlagen – ${problems.join(' · ')}`,
+    );
+  }
+}
+
 interface MeterInput {
   inputName?: string;
   /** je Kanal [Magnitude, Spitze, Eingangsspitze] als Faktor 0–1 */
@@ -90,6 +102,11 @@ export class ObsController extends EventEmitter {
     this.stopped = true;
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     await this.obs?.disconnect().catch(() => undefined);
+  }
+
+  /** Aktuelle Vorgaben der Produktion (Feeds, Overlay …) – auch für das OBS-Preset */
+  get currentSpec(): ObsSetupSpec | null {
+    return this.spec;
   }
 
   setSpec(spec: ObsSetupSpec): void {
@@ -307,10 +324,12 @@ export class ObsController extends EventEmitter {
     const studio = await this.call<{ studioModeEnabled: boolean }>('GetStudioModeEnabled');
     const program = await this.call<{ currentProgramSceneName?: string; sceneName?: string }>('GetCurrentProgramScene');
     const scenes = await this.sceneNames();
+    const { inputs } = await this.call<{ inputs: Array<{ inputName: string }> }>('GetInputList');
     this.update({
       studioMode: studio.studioModeEnabled,
       programScene: program.sceneName ?? program.currentProgramSceneName ?? null,
-      setupDone: scenes.has(SCENE_A) && scenes.has(SCENE_B),
+      // Eingerichtet heißt: beide Programm-Szenen und das Overlay sind da
+      setupDone: scenes.has(SCENE_A) && scenes.has(SCENE_B) && inputs.some((i) => i.inputName === OVERLAY_INPUT),
     });
     if (this.status.setupDone) await this.cacheItems();
   }
@@ -338,6 +357,7 @@ export class ObsController extends EventEmitter {
   async setup(): Promise<string[]> {
     if (!this.active) throw new Error('OBS ist nicht verbunden');
     if (!this.spec) throw new Error('Keine Produktion aktiv');
+    const spec = this.spec;
     const notes: string[] = [];
     const scenes = await this.sceneNames();
     for (const scene of [SCENE_A, SCENE_B]) {
@@ -364,62 +384,77 @@ export class ObsController extends EventEmitter {
       }
     };
 
+    // Jeden Schritt einzeln absichern: Ein Fehler (z. B. eine Quelle) hält den Rest nicht auf
+    const problems: string[] = [];
+    const step = async (label: string, fn: () => Promise<void>) => {
+      try {
+        await fn();
+      } catch (err) {
+        problems.push(`${label}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    };
+
     for (const feed of this.spec.feeds) {
       const name = feedInputName(feed.id);
-      const wantedKind = feed.source?.kind === 'media' ? 'ffmpeg_source' : feed.source ? 'browser_source' : null;
-      const currentKind = inputKinds.get(name);
-      if (inputNames.has(name) && wantedKind && currentKind && currentKind !== wantedKind) {
-        // Signalart gewechselt (Stream ↔ Browser-Link): Quelle neu anlegen
-        await this.call('RemoveInput', { inputName: name });
-        inputNames.delete(name);
-        notes.push(`Quelle „${name}“ neu angelegt (Signalart geändert)`);
-      }
-      if (inputNames.has(name) && feed.source) {
-        // Adresse aktuell halten, falls sie in den Einstellungen geändert wurde
-        await this.call(
-          'SetInputSettings',
-          feed.source.kind === 'media'
-            ? { inputName: name, inputSettings: { input: feed.source.url } }
-            : { inputName: name, inputSettings: { url: feed.source.url } },
-        ).catch(() => undefined);
-      }
-      if (!inputNames.has(name)) {
-        if (!feed.source) {
-          notes.push(`Feed ${feed.label}: keine Quelle konfiguriert – Quelle „${name}“ bitte in OBS selbst anlegen`);
-          continue;
+      await step(`Quelle „${name}“`, async () => {
+        const wantedKind = feed.source?.kind === 'media' ? 'ffmpeg_source' : feed.source ? 'browser_source' : null;
+        const currentKind = inputKinds.get(name);
+        if (inputNames.has(name) && wantedKind && currentKind && currentKind !== wantedKind) {
+          // Signalart gewechselt (Stream ↔ Browser-Link): Quelle neu anlegen
+          await this.call('RemoveInput', { inputName: name });
+          inputNames.delete(name);
+          notes.push(`Quelle „${name}“ neu angelegt (Signalart geändert)`);
         }
-        const media = feed.source.kind === 'media';
-        await this.call('CreateInput', {
-          sceneName: SCENE_A,
-          inputName: name,
-          inputKind: media ? 'ffmpeg_source' : 'browser_source',
-          inputSettings: media
-            ? {
-                input: feed.source.url,
-                is_local_file: false,
-                restart_on_activate: false,
-                close_when_inactive: false,
-                hw_decode: true,
-                buffering_mb: 2,
-                reconnect_delay_sec: 2,
-              }
-            : { url: feed.source.url, width: 1280, height: 720, reroute_audio: true },
-          sceneItemEnabled: false,
-        });
-        inputNames.add(name);
-        notes.push(`Quelle „${name}“ angelegt`);
-      }
-      await ensureInScenes(name, false);
+        if (inputNames.has(name) && feed.source) {
+          // Adresse aktuell halten, falls sie in den Einstellungen geändert wurde
+          await this.call(
+            'SetInputSettings',
+            feed.source.kind === 'media'
+              ? { inputName: name, inputSettings: { input: feed.source.url } }
+              : { inputName: name, inputSettings: { url: feed.source.url } },
+          ).catch(() => undefined);
+        }
+        if (!inputNames.has(name)) {
+          if (!feed.source) {
+            // Kein Link: Runner gilt als offline, im Bild liegt sein Offline-Bild
+            return;
+          }
+          const media = feed.source.kind === 'media';
+          await this.call('CreateInput', {
+            sceneName: SCENE_A,
+            inputName: name,
+            inputKind: media ? 'ffmpeg_source' : 'browser_source',
+            inputSettings: media
+              ? {
+                  input: feed.source.url,
+                  is_local_file: false,
+                  restart_on_activate: false,
+                  close_when_inactive: false,
+                  hw_decode: true,
+                  buffering_mb: 2,
+                  reconnect_delay_sec: 2,
+                }
+              : { url: feed.source.url, width: 1280, height: 720, reroute_audio: true },
+            sceneItemEnabled: false,
+          });
+          inputNames.add(name);
+          notes.push(`Quelle „${name}“ angelegt`);
+        }
+        await ensureInScenes(name, false);
+      });
     }
 
     const commentary = this.spec.commentaryScene?.trim() || null;
-    if (commentary) {
-      if (!scenes.has(commentary)) {
-        notes.push(`Kommentar-Szene „${commentary}“ nicht in OBS gefunden – bitte Namen in den Einstellungen prüfen`);
-      } else {
-        await ensureInScenes(commentary, false);
+    await step('Kommentar-Szene', async () => {
+      if (!commentary) return;
+      {
+        if (!scenes.has(commentary)) {
+          notes.push(`Kommentar-Szene „${commentary}“ nicht in OBS gefunden – bitte Namen in den Einstellungen prüfen`);
+        } else {
+          await ensureInScenes(commentary, false);
+        }
       }
-    }
+    });
 
     for (const extra of this.spec.extraSources) {
       if (extra === commentary) continue; // wird über den Kommentar-Modus gesteuert
@@ -427,191 +462,206 @@ export class ObsController extends EventEmitter {
         notes.push(`Zusatzquelle „${extra}“ nicht in OBS gefunden`);
         continue;
       }
-      await ensureInScenes(extra, true);
+      await step(`Zusatzquelle „${extra}“`, () => ensureInScenes(extra, true));
     }
 
-    if (!inputNames.has(OVERLAY_INPUT)) {
-      await this.call('CreateInput', {
-        sceneName: SCENE_A,
-        inputName: OVERLAY_INPUT,
-        inputKind: 'browser_source',
-        inputSettings: {
-          url: this.spec.overlayUrl,
-          width: this.canvas.width,
-          height: this.canvas.height,
-          // Ton des Overlays (Stinger) über den OBS-Mixer
-          reroute_audio: true,
-        },
-        sceneItemEnabled: true,
-      });
-      notes.push('Overlay-Browserquelle angelegt');
-    } else {
-      await this.call('SetInputSettings', {
-        inputName: OVERLAY_INPUT,
-        inputSettings: {
-          url: this.spec.overlayUrl,
-          width: this.canvas.width,
-          height: this.canvas.height,
-          // Ton des Overlays (Stinger) über den OBS-Mixer
-          reroute_audio: true,
-        },
-      });
-    }
-    await ensureInScenes(OVERLAY_INPUT, true);
-
-    const backgroundUrl = this.spec.backgroundUrl;
-    if (backgroundUrl) {
-      const settings = { url: backgroundUrl, width: this.canvas.width, height: this.canvas.height };
-      if (!inputNames.has(BACKGROUND_INPUT)) {
+    await step('Overlay', async () => {
+      if (!inputNames.has(OVERLAY_INPUT)) {
         await this.call('CreateInput', {
           sceneName: SCENE_A,
-          inputName: BACKGROUND_INPUT,
+          inputName: OVERLAY_INPUT,
           inputKind: 'browser_source',
-          inputSettings: settings,
+          inputSettings: {
+            url: spec.overlayUrl,
+            width: this.canvas.width,
+            height: this.canvas.height,
+            // Ton des Overlays (Stinger) über den OBS-Mixer
+            reroute_audio: true,
+          },
           sceneItemEnabled: true,
         });
-        notes.push('Hintergrund-Browserquelle angelegt');
+        notes.push('Overlay-Browserquelle angelegt');
       } else {
-        await this.call('SetInputSettings', { inputName: BACKGROUND_INPUT, inputSettings: settings });
+        await this.call('SetInputSettings', {
+          inputName: OVERLAY_INPUT,
+          inputSettings: {
+            url: spec.overlayUrl,
+            width: this.canvas.width,
+            height: this.canvas.height,
+            // Ton des Overlays (Stinger) über den OBS-Mixer
+            reroute_audio: true,
+          },
+        });
       }
-      await ensureInScenes(BACKGROUND_INPUT, true);
-    }
+      await ensureInScenes(OVERLAY_INPUT, true);
+    });
+
+    const backgroundUrl = this.spec.backgroundUrl;
+    if (backgroundUrl)
+      await step('Hintergrund', async () => {
+        const settings = { url: backgroundUrl, width: this.canvas.width, height: this.canvas.height };
+        if (!inputNames.has(BACKGROUND_INPUT)) {
+          await this.call('CreateInput', {
+            sceneName: SCENE_A,
+            inputName: BACKGROUND_INPUT,
+            inputKind: 'browser_source',
+            inputSettings: settings,
+            sceneItemEnabled: true,
+          });
+          notes.push('Hintergrund-Browserquelle angelegt');
+        } else {
+          await this.call('SetInputSettings', { inputName: BACKGROUND_INPUT, inputSettings: settings });
+        }
+        await ensureInScenes(BACKGROUND_INPUT, true);
+      });
 
     // Runner-Mikros: eigene Szene mit je einer Browserquelle (nur Ton), in beiden Programm-Szenen
     // außerhalb des Bildes eingebettet – so laufen sie immer mit und werden nur stumm/laut geschaltet
     const micFeeds = this.spec.feeds.filter((f) => f.micUrl);
-    if (micFeeds.length) {
-      if (!scenes.has(MIC_SCENE)) {
-        await this.call('CreateScene', { sceneName: MIC_SCENE });
-        scenes.add(MIC_SCENE);
-        notes.push(`Szene „${MIC_SCENE}“ angelegt`);
-      }
-      for (const feed of micFeeds) {
-        const name = micInputName(feed.id);
-        const settings = { url: feed.micUrl, width: 320, height: 180, reroute_audio: true };
-        if (inputNames.has(name)) {
-          await this.call('SetInputSettings', { inputName: name, inputSettings: { url: feed.micUrl } }).catch(
-            () => undefined,
-          );
-          continue;
+    if (micFeeds.length)
+      await step('Runner-Mikros', async () => {
+        if (!scenes.has(MIC_SCENE)) {
+          await this.call('CreateScene', { sceneName: MIC_SCENE });
+          scenes.add(MIC_SCENE);
+          notes.push(`Szene „${MIC_SCENE}“ angelegt`);
         }
-        await this.call('CreateInput', {
-          sceneName: MIC_SCENE,
-          inputName: name,
-          inputKind: 'browser_source',
-          inputSettings: settings,
-          sceneItemEnabled: true,
-        });
-        // zu, bis die Regie es öffnet
-        await this.call('SetInputMute', { inputName: name, inputMuted: true });
-        inputNames.add(name);
-        notes.push(`Mikro „${name}“ angelegt`);
-      }
-      await ensureInScenes(MIC_SCENE, true);
-    }
+        for (const feed of micFeeds) {
+          const name = micInputName(feed.id);
+          const settings = { url: feed.micUrl, width: 320, height: 180, reroute_audio: true };
+          if (inputNames.has(name)) {
+            await this.call('SetInputSettings', { inputName: name, inputSettings: { url: feed.micUrl } }).catch(
+              () => undefined,
+            );
+            continue;
+          }
+          await this.call('CreateInput', {
+            sceneName: MIC_SCENE,
+            inputName: name,
+            inputKind: 'browser_source',
+            inputSettings: settings,
+            sceneItemEnabled: true,
+          });
+          // zu, bis die Regie es öffnet
+          await this.call('SetInputMute', { inputName: name, inputMuted: true });
+          inputNames.add(name);
+          notes.push(`Mikro „${name}“ angelegt`);
+        }
+        await ensureInScenes(MIC_SCENE, true);
+      });
 
     // Reihenfolge: Feeds unten, darüber das Kommentar-Bild, ganz oben das Overlay
-    for (const scene of [SCENE_A, SCENE_B]) {
-      const list = async () =>
-        (
-          await this.call<{ sceneItems: Array<{ sourceName: string; sceneItemId: number }> }>('GetSceneItemList', {
+    for (const scene of [SCENE_A, SCENE_B])
+      await step(`Reihenfolge in „${scene}“`, async () => {
+        const list = async () =>
+          (
+            await this.call<{ sceneItems: Array<{ sourceName: string; sceneItemId: number }> }>('GetSceneItemList', {
+              sceneName: scene,
+            })
+          ).sceneItems;
+        let sceneItems = await list();
+        const top = sceneItems.length - 1;
+        const commentaryItem = commentary ? sceneItems.find((i) => i.sourceName === commentary) : undefined;
+        if (commentaryItem) {
+          await this.call('SetSceneItemIndex', {
             sceneName: scene,
-          })
-        ).sceneItems;
-      let sceneItems = await list();
-      const top = sceneItems.length - 1;
-      const commentaryItem = commentary ? sceneItems.find((i) => i.sourceName === commentary) : undefined;
-      if (commentaryItem) {
-        await this.call('SetSceneItemIndex', {
-          sceneName: scene,
-          sceneItemId: commentaryItem.sceneItemId,
-          sceneItemIndex: top,
-        });
-        sceneItems = await list();
-      }
-      const background = sceneItems.find((i) => i.sourceName === BACKGROUND_INPUT);
-      if (background) {
-        // Hintergrund ganz unten, über die ganze Leinwand
-        await this.call('SetSceneItemIndex', {
-          sceneName: scene,
-          sceneItemId: background.sceneItemId,
-          sceneItemIndex: 0,
-        });
-        await this.call('SetSceneItemTransform', {
-          sceneName: scene,
-          sceneItemId: background.sceneItemId,
-          sceneItemTransform: {
-            positionX: 0,
-            positionY: 0,
-            alignment: 5,
-            rotation: 0,
-            scaleX: 1,
-            scaleY: 1,
-            cropLeft: 0,
-            cropRight: 0,
-            cropTop: 0,
-            cropBottom: 0,
-            boundsType: 'OBS_BOUNDS_NONE',
-          },
-        });
-        await this.call('SetSceneItemEnabled', {
-          sceneName: scene,
-          sceneItemId: background.sceneItemId,
-          sceneItemEnabled: true,
-        });
-        sceneItems = await list();
-      }
-      const mics = sceneItems.find((i) => i.sourceName === MIC_SCENE);
-      if (mics) {
-        // Nur Ton: rechts außerhalb der Leinwand, aber aktiv
-        await this.call('SetSceneItemTransform', {
-          sceneName: scene,
-          sceneItemId: mics.sceneItemId,
-          sceneItemTransform: { positionX: this.canvas.width + 200, positionY: 0, alignment: 5, scaleX: 1, scaleY: 1 },
-        });
-        await this.call('SetSceneItemEnabled', {
-          sceneName: scene,
-          sceneItemId: mics.sceneItemId,
-          sceneItemEnabled: true,
-        });
-      }
-      const overlay = sceneItems.find((i) => i.sourceName === OVERLAY_INPUT);
-      if (overlay) {
-        await this.call('SetSceneItemIndex', {
-          sceneName: scene,
-          sceneItemId: overlay.sceneItemId,
-          sceneItemIndex: top,
-        });
-        // Overlay deckt immer die ganze Leinwand ab: unverschoben, unskaliert, ungeschnitten, sichtbar
-        await this.call('SetSceneItemTransform', {
-          sceneName: scene,
-          sceneItemId: overlay.sceneItemId,
-          sceneItemTransform: {
-            positionX: 0,
-            positionY: 0,
-            alignment: 5,
-            rotation: 0,
-            scaleX: 1,
-            scaleY: 1,
-            cropLeft: 0,
-            cropRight: 0,
-            cropTop: 0,
-            cropBottom: 0,
-            boundsType: 'OBS_BOUNDS_NONE',
-          },
-        });
-        await this.call('SetSceneItemEnabled', {
-          sceneName: scene,
-          sceneItemId: overlay.sceneItemId,
-          sceneItemEnabled: true,
-        });
-      }
-    }
+            sceneItemId: commentaryItem.sceneItemId,
+            sceneItemIndex: top,
+          });
+          sceneItems = await list();
+        }
+        const background = sceneItems.find((i) => i.sourceName === BACKGROUND_INPUT);
+        if (background) {
+          // Hintergrund ganz unten, über die ganze Leinwand
+          await this.call('SetSceneItemIndex', {
+            sceneName: scene,
+            sceneItemId: background.sceneItemId,
+            sceneItemIndex: 0,
+          });
+          await this.call('SetSceneItemTransform', {
+            sceneName: scene,
+            sceneItemId: background.sceneItemId,
+            sceneItemTransform: {
+              positionX: 0,
+              positionY: 0,
+              alignment: 5,
+              rotation: 0,
+              scaleX: 1,
+              scaleY: 1,
+              cropLeft: 0,
+              cropRight: 0,
+              cropTop: 0,
+              cropBottom: 0,
+              boundsType: 'OBS_BOUNDS_NONE',
+            },
+          });
+          await this.call('SetSceneItemEnabled', {
+            sceneName: scene,
+            sceneItemId: background.sceneItemId,
+            sceneItemEnabled: true,
+          });
+          sceneItems = await list();
+        }
+        const mics = sceneItems.find((i) => i.sourceName === MIC_SCENE);
+        if (mics) {
+          // Nur Ton: rechts außerhalb der Leinwand, aber aktiv
+          await this.call('SetSceneItemTransform', {
+            sceneName: scene,
+            sceneItemId: mics.sceneItemId,
+            sceneItemTransform: {
+              positionX: this.canvas.width + 200,
+              positionY: 0,
+              alignment: 5,
+              scaleX: 1,
+              scaleY: 1,
+            },
+          });
+          await this.call('SetSceneItemEnabled', {
+            sceneName: scene,
+            sceneItemId: mics.sceneItemId,
+            sceneItemEnabled: true,
+          });
+        }
+        const overlay = sceneItems.find((i) => i.sourceName === OVERLAY_INPUT);
+        if (overlay) {
+          await this.call('SetSceneItemIndex', {
+            sceneName: scene,
+            sceneItemId: overlay.sceneItemId,
+            sceneItemIndex: top,
+          });
+          // Overlay deckt immer die ganze Leinwand ab: unverschoben, unskaliert, ungeschnitten, sichtbar
+          await this.call('SetSceneItemTransform', {
+            sceneName: scene,
+            sceneItemId: overlay.sceneItemId,
+            sceneItemTransform: {
+              positionX: 0,
+              positionY: 0,
+              alignment: 5,
+              rotation: 0,
+              scaleX: 1,
+              scaleY: 1,
+              cropLeft: 0,
+              cropRight: 0,
+              cropTop: 0,
+              cropBottom: 0,
+              boundsType: 'OBS_BOUNDS_NONE',
+            },
+          });
+          await this.call('SetSceneItemEnabled', {
+            sceneName: scene,
+            sceneItemId: overlay.sceneItemId,
+            sceneItemEnabled: true,
+          });
+        }
+      });
 
     await this.refresh();
     this.update({ setupDone: true });
     await this.reloadOverlay();
     await this.ensureVirtualCam();
+    if (problems.length) {
+      // Der Rest ist eingerichtet; Fehler einzeln melden
+      throw new ObsSetupError(problems, notes);
+    }
     return notes;
   }
 

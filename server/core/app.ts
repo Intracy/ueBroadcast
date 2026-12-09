@@ -13,7 +13,7 @@ import {
   productionSettingsView,
 } from './settings';
 import { Production } from './production';
-import { ObsController } from '../obs/obsController';
+import { ObsController, ObsSetupError } from '../obs/obsController';
 import { TwitchClient } from '../integrations/twitch';
 import { FORMATS, formatById } from '../formats';
 import { ActionError } from '../formats/types';
@@ -279,9 +279,26 @@ export class UebApp extends EventEmitter {
         this.emit('change');
         return;
       case 'obs.setup': {
-        const notes = await this.obs.setup();
-        for (const n of notes) this.active?.addLog('obs', n);
-        this.active?.addLog('obs', 'OBS eingerichtet');
+        if (!this.obs.active) {
+          throw new ActionError(
+            this.obs.status.mode === 'obs'
+              ? `OBS ist nicht verbunden (${this.obs.status.url}) – läuft OBS und ist der WebSocket-Server an? Auf demselben Mac: ws://localhost:4455`
+              : 'Keine OBS-Adresse eingetragen (Einstellungen → OBS)',
+          );
+        }
+        try {
+          const notes = await this.obs.setup();
+          for (const n of notes) this.active?.addLog('obs', n);
+          this.active?.addLog('obs', 'OBS eingerichtet');
+        } catch (err) {
+          if (err instanceof ObsSetupError) {
+            for (const n of err.notes) this.active?.addLog('obs', n);
+            for (const p of err.problems) this.active?.addLog('obs', `Fehler: ${p}`);
+          }
+          await this.active?.syncObs().catch(() => undefined);
+          this.emit('change');
+          throw new ActionError(err instanceof Error ? err.message : String(err));
+        }
         await this.active?.syncObs();
         this.emit('change');
         return;

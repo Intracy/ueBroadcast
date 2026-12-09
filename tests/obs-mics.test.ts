@@ -170,3 +170,64 @@ describe('OBS: Runner-Mikros', () => {
     fake.wss.close();
   });
 });
+
+describe('OBS einrichten: robust und als Preset', () => {
+  it('richtet den Rest ein, wenn ein Schritt scheitert, und meldet ihn', async () => {
+    const fake = fakeObs();
+    await new Promise((r) => fake.wss.once('listening', r));
+    const port = (fake.wss.address() as AddressInfo).port;
+    const obs = new ObsController(`ws://127.0.0.1:${port}`);
+    obs.setSpec({
+      feeds: [
+        // Medienquelle: der Nachbau kennt RemoveInput nicht – ohne Link ist sie einfach offline
+        { id: 'r1', label: 'Eins', source: { kind: 'browser', url: 'https://vdo.ninja/?view=a' } },
+        { id: 'r2', label: 'Ohne Link' },
+      ],
+      overlayUrl: 'http://x/overlay.html?view=program',
+      extraSources: ['Gibt es nicht'],
+      commentaryScene: 'Kommentar',
+    });
+    obs.start();
+    for (let i = 0; i < 50 && !obs.status.connected; i++) await new Promise((r) => setTimeout(r, 50));
+    const notes = await obs.setup();
+    expect(notes.join(' ')).toContain('Zusatzquelle „Gibt es nicht“ nicht in OBS gefunden');
+    expect(obs.status.setupDone).toBe(true);
+    expect(fake.inputs.has('ueB Feed r2')).toBe(false);
+    await obs.stop?.();
+    fake.wss.close();
+  });
+
+  it('baut eine Szenensammlung mit Programm-Szenen, Feeds, Mikros und Overlay', async () => {
+    const { buildObsPreset } = await import('../server/obs/preset');
+    const p = buildObsPreset(
+      {
+        feeds: [
+          {
+            id: 'r1',
+            label: 'Eins',
+            source: { kind: 'browser', url: 'https://vdo.ninja/?view=a&cleanoutput' },
+            micUrl: 'https://vdo.ninja/?view=a_mic&novideo',
+          },
+          { id: 'r2', label: 'Ohne Link' },
+        ],
+        overlayUrl: 'http://mac:4400/overlay.html?view=program',
+        backgroundUrl: 'http://mac:4400/overlay.html?view=background',
+        extraSources: [],
+        commentaryScene: 'Kommentar',
+      },
+      { gameDb: -14, micDb: -10 },
+    ) as { sources: Array<{ name: string; uuid: string; id: string; settings: any; volume: number; muted: boolean }> };
+    const byName = new Map(p.sources.map((s) => [s.name, s]));
+    expect(byName.get('ueB Feed r1')).toMatchObject({ id: 'browser_source', volume: 0.2 });
+    expect(byName.has('ueB Feed r2')).toBe(false);
+    expect(byName.get('ueB Mikro r1')).toMatchObject({ muted: true, volume: 0.316 });
+    const a = byName.get('ueB Programm A')!;
+    const names = a.settings.items.map((i: any) => i.name);
+    expect(names[0]).toBe('ueB Hintergrund');
+    expect(names.at(-1)).toBe('ueB Overlay');
+    expect(names).toContain('Kommentar');
+    // Elemente verweisen auf vorhandene Quellen
+    const uuids = new Set(p.sources.map((s) => s.uuid));
+    for (const it of a.settings.items) expect(uuids.has(it.source_uuid)).toBe(true);
+  });
+});
