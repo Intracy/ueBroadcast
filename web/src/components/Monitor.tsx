@@ -123,7 +123,7 @@ export function Monitor({
             <Backdrop branding={branding} spots={spots} stars={false} />
           </OverlayStage>
         )}
-        {layout && layout.slots.length === 0 && host.mode !== 'full' && <div className="slate">Pause / Grafik</div>}
+        {layout && layout.slots.length === 0 && host.mode !== 'full' && <div className="slate">{layout.name}</div>}
         {layout?.slots.map((slot, i) => {
           const feedId = comp.slots[slot.id];
           const isHost = feedId === HOST_FEED_ID && !!commentary;

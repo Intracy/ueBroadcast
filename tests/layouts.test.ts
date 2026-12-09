@@ -65,6 +65,7 @@ describe('Layouts', () => {
       'grid8',
       'grid9',
       'grid',
+      'starting',
       'pause',
     ]);
     expect(ids(4)).toContain('grid5');

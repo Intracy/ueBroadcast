@@ -47,6 +47,7 @@ const BASE_LAYOUTS: LayoutDef[] = [
   },
   { id: 'quad', name: '4er', hotkey: 'r', slots: grid16x9(2, 2, 4) },
   { id: 'grid', name: 'Alle', hotkey: 't', slots: [] },
+  { id: 'starting', name: 'Starting Soon', hotkey: 'z', slots: [] },
   { id: 'pause', name: 'Pause', hotkey: 'y', slots: [] },
 ];
 

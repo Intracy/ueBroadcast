@@ -108,7 +108,9 @@ function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: num
   const fullHost = host.mode === 'full' && !!hostBox;
   const pause = !fullHost && (!layout || layout.slots.length === 0);
   const boardFull = g.boardFull && !!board;
-  const pauseVideo = pause && !!prod.branding.pauseVideo;
+  const starting = layout?.id === 'starting';
+  const slateVideo = pause ? (starting ? prod.branding.startingVideo : prod.branding.pauseVideo) : undefined;
+  const pauseVideo = !!slateVideo;
   const tickerItems = g.ticker && !boardFull && !pauseVideo ? tickerCandidates(prod) : [];
   // Tabellen-Band im freien Platz unter den Feeds; die Bauchbinde hat Vorrang
   const band = !pause && !fullHost && g.boardStrip && board ? boardBand(layout, g.ticker) : null;
@@ -124,11 +126,11 @@ function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: num
 
   return (
     <>
-      {pause && prod.branding.pauseVideo && (
-        // Pausen-Video (Teilnehmer-Grafik) im Loop, bildfüllend
-        <video className="ov-pause-video" src={prod.branding.pauseVideo} autoPlay loop muted playsInline />
+      {pause && slateVideo && (
+        // Pausen- bzw. Starting-Soon-Video im Loop, bildfüllend
+        <video key={slateVideo} className="ov-pause-video" src={slateVideo} autoPlay loop muted playsInline />
       )}
-      {pause && !prod.branding.pauseVideo && (
+      {pause && !slateVideo && (
         <div className="ov-slate">
           <Backdrop branding={prod.branding}>
             <div className={`ov-slate-inner ${Board ? 'with-board' : ''}`}>
@@ -139,8 +141,10 @@ function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: num
                   <div className="ov-slate-title">{prod.name}</div>
                 )}
                 <div className="ov-slate-pause">
-                  <strong>{prod.branding.pauseTitle ?? 'Pause'}</strong>
-                  <span>– {prod.branding.pauseText ?? 'es geht gleich weiter!'}</span>
+                  <strong>{starting ? 'Starting Soon' : (prod.branding.pauseTitle ?? 'Pause')}</strong>
+                  <span>
+                    – {starting ? 'gleich geht’s los!' : (prod.branding.pauseText ?? 'es geht gleich weiter!')}
+                  </span>
                 </div>
               </div>
               {Board && (

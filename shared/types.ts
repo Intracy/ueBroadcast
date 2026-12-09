@@ -169,6 +169,8 @@ export interface Branding {
   pauseText?: string;
   /** Video für die Pause-Szene (läuft im Loop, bildfüllend, ersetzt die Pausengrafik) */
   pauseVideo?: string;
+  /** Video für die Starting-Soon-Szene (Loop) */
+  startingVideo?: string;
   /** Stinger-Video (WebM mit Alpha) für den Take mit Transition */
   stinger?: string;
   /** Ab wann (ms) der Stinger das Bild verdeckt – dann wird umgeschnitten (Standard 800) */

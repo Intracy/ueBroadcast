@@ -12,7 +12,8 @@
     "pauseText": "es geht gleich weiter!",
     "stinger": "/branding/70star/stinger.webm",
     "stingerCutMs": 800,
-    "pauseVideo": "/branding/70star/pause-loop.mp4"
+    "pauseVideo": "/branding/70star/pause-loop.mp4",
+    "startingVideo": "/branding/70star/starting-soon-loop.mp4"
   },
   "feeds": [
     {
