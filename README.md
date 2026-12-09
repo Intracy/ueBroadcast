@@ -21,8 +21,9 @@ Voraussetzung: [Node.js](https://nodejs.org) ab Version 20.19 (die Starter biete
 | ------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | macOS   | **„ueBroadcast starten.command“** | Bei „nicht verifizierter Entwickler“: Rechtsklick → Öffnen → Öffnen. Fehlt Node.js, installiert das Skript es per Homebrew.                          |
 | Windows | **„ueBroadcast.exe“**             | Bei „Der Computer wurde durch Windows geschützt“: „Weitere Informationen“ → „Trotzdem ausführen“. Fehlt Node.js, installiert die .exe es per winget. |
+| Windows | **„ueBroadcast starten.bat“**     | Gleiche Aufgabe wie die .exe als lesbares Skript, ohne SmartScreen-Warnung. Fehlt Node.js, installiert sie es per winget.                            |
 
-Beide Starter machen dasselbe:
+Alle Starter machen dasselbe:
 
 1. OBS starten, falls es installiert ist und noch nicht läuft (OBS bleibt nach dem Beenden von ueBroadcast offen)
 2. beim ersten Mal bzw. nach Updates die Pakete installieren

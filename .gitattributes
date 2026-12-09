@@ -1,3 +1,4 @@
-# Starter: Shell-Skript immer mit LF, .exe als Binärdatei
+# Starter: Shell-Skript immer mit LF, Windows-Batch mit CRLF, .exe als Binärdatei
 *.command text eol=lf
 *.exe binary
+*.bat text eol=crlf
