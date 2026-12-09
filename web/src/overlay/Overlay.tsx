@@ -108,7 +108,8 @@ function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: num
   const fullHost = host.mode === 'full' && !!hostBox;
   const pause = !fullHost && (!layout || layout.slots.length === 0);
   const boardFull = g.boardFull && !!board;
-  const tickerItems = g.ticker && !boardFull ? tickerCandidates(prod) : [];
+  const pauseVideo = pause && !!prod.branding.pauseVideo;
+  const tickerItems = g.ticker && !boardFull && !pauseVideo ? tickerCandidates(prod) : [];
   // Tabellen-Band im freien Platz unter den Feeds; die Bauchbinde hat Vorrang
   const band = !pause && !fullHost && g.boardStrip && board ? boardBand(layout, g.ticker) : null;
   // Mini-Tabelle: im Kommentar-Vollbild (Schalter dort) oder über jeder Szene
@@ -123,7 +124,11 @@ function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: num
 
   return (
     <>
-      {pause && (
+      {pause && prod.branding.pauseVideo && (
+        // Pausen-Video (Teilnehmer-Grafik) im Loop, bildfüllend
+        <video className="ov-pause-video" src={prod.branding.pauseVideo} autoPlay loop muted playsInline />
+      )}
+      {pause && !prod.branding.pauseVideo && (
         <div className="ov-slate">
           <Backdrop branding={prod.branding}>
             <div className={`ov-slate-inner ${Board ? 'with-board' : ''}`}>

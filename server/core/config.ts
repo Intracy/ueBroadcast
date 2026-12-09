@@ -161,7 +161,7 @@ export function validateProductionConfig(raw: unknown, source: string): Producti
     const b = c.branding as Record<string, unknown> | null;
     if (!b || typeof b !== 'object' || Array.isArray(b))
       throw new ConfigError(`${source}: "branding" muss ein Objekt sein`);
-    for (const key of ['logo', 'partnerLogo', 'pauseTitle', 'pauseText', 'stinger'] as const) {
+    for (const key of ['logo', 'partnerLogo', 'pauseTitle', 'pauseText', 'stinger', 'pauseVideo'] as const) {
       if (b[key] !== undefined && typeof b[key] !== 'string')
         throw new ConfigError(`${source}: "branding.${key}" muss ein Text sein`);
     }
