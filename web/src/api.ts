@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import type { AppState, ServerMessage } from '../../shared/types';
+import type { AppState, AudioLevels, ServerMessage } from '../../shared/types';
 
 export interface Toast {
   id: number;
@@ -46,6 +46,9 @@ function connect() {
     if (msg.type === 'state') {
       checkBuild(msg.state.build);
       set({ state: msg.state, offset: msg.state.serverTime - Date.now() });
+    } else if (msg.type === 'levels') {
+      levels = msg.levels;
+      for (const l of levelListeners) l();
     } else if (msg.type === 'error') {
       pushToast('error', msg.message);
     }
@@ -128,4 +131,19 @@ export async function apiRequest<T>(path: string, body?: unknown): Promise<T> {
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) throw new Error(data.error ?? `Fehler ${res.status}`);
   return data;
+}
+
+// Pegel: eigener kleiner Speicher, damit nur die Pegelanzeigen neu zeichnen
+let levels: AudioLevels = {};
+const levelListeners = new Set<() => void>();
+
+/** Aktueller Pegel (dB) von Spielton oder Mikro eines Runners; null = keine Quelle. */
+export function useLevel(feedId: string, kind: 'game' | 'mic'): number | null {
+  return useSyncExternalStore(
+    (cb) => {
+      levelListeners.add(cb);
+      return () => levelListeners.delete(cb);
+    },
+    () => levels[feedId]?.[kind] ?? null,
+  );
 }

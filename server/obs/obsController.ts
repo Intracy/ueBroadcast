@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
-import OBSWebSocket from 'obs-websocket-js/json';
-import type { Composition, LayoutDef, ObsStatus, SlotDef } from '../../shared/types';
+import OBSWebSocket, { EventSubscription } from 'obs-websocket-js/json';
+import type { AudioLevels, Composition, LayoutDef, ObsStatus, SlotDef } from '../../shared/types';
 import { slotTransform } from '../core/layouts';
 import type { Rect } from '../../shared/host';
 
@@ -34,6 +34,12 @@ export interface ObsSetupSpec {
 }
 
 type Req = { requestType: string; requestData?: Record<string, unknown> };
+
+interface MeterInput {
+  inputName?: string;
+  /** je Kanal [Magnitude, Spitze, Eingangsspitze] als Faktor 0–1 */
+  inputLevelsMul?: number[][];
+}
 
 /**
  * Steuert OBS über obs-websocket v5.
@@ -155,8 +161,12 @@ export class ObsController extends EventEmitter {
     obs.on('VirtualcamStateChanged', (e) => this.update({ virtualCam: e.outputActive }));
     obs.on('SceneItemCreated', () => void this.cacheItems().catch(() => undefined));
     obs.on('SceneItemRemoved', () => void this.cacheItems().catch(() => undefined));
+    // Pegel aller Quellen (OBS schickt sie ~20× pro Sekunde): Spielton und Mikro der Runner für die Regie
+    obs.on('InputVolumeMeters', (e) => this.onMeters(e.inputs as unknown as MeterInput[]));
     try {
-      await obs.connect(this.url, this.password);
+      await obs.connect(this.url, this.password, {
+        eventSubscriptions: EventSubscription.All | EventSubscription.InputVolumeMeters,
+      });
       this.update({ connected: true, error: null });
       this.emit('log', `OBS verbunden (${this.url})`);
       await this.refresh();
@@ -168,6 +178,26 @@ export class ObsController extends EventEmitter {
       this.update({ connected: false, error: err instanceof Error ? err.message : String(err) });
       this.scheduleReconnect();
     }
+  }
+
+  private lastMeters = 0;
+
+  /** OBS-Pegel → je Runner Spielton/Mikro in dB (Spitze über alle Kanäle), höchstens 10× pro Sekunde. */
+  private onMeters(inputs: MeterInput[]): void {
+    const now = Date.now();
+    if (now - this.lastMeters < 100) return;
+    this.lastMeters = now;
+    const levels: AudioLevels = {};
+    for (const input of inputs ?? []) {
+      const m = /^ueB (Feed|Mikro) (.+)$/.exec(input.inputName ?? '');
+      if (!m) continue;
+      const peak = Math.max(0, ...(input.inputLevelsMul ?? []).map((ch) => Number(ch?.[1]) || 0));
+      const db = peak > 0 ? Math.max(-60, 20 * Math.log10(peak)) : -60;
+      const entry = (levels[m[2]] ??= { game: null, mic: null });
+      if (m[1] === 'Feed') entry.game = Math.round(db * 10) / 10;
+      else entry.mic = Math.round(db * 10) / 10;
+    }
+    this.emit('levels', levels);
   }
 
   private scheduleReconnect(): void {

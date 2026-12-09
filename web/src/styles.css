@@ -3307,3 +3307,64 @@ tr.phase-finished td:first-child {
   object-fit: cover;
   pointer-events: none;
 }
+
+/* Kachel + Ton darunter */
+.tile-wrap {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+
+.tile-audio-rows {
+  display: grid;
+  gap: 3px;
+}
+
+.tile-audio-row {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+
+.tile-audio-row .mic-btn {
+  justify-content: center;
+}
+
+.level-meter {
+  position: relative;
+  height: 14px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--md-sys-color-surface-container-highest);
+}
+
+/* Skala: grün bis −18 dB, gelb bis −6 dB, rot darüber */
+.level-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #22a55a 0%, #22a55a 70%, #e6c229 70%, #e6c229 90%, #e5484d 90%);
+  transition: clip-path 90ms linear;
+}
+
+.level-meter.muted .level-fill {
+  filter: saturate(0.15) brightness(0.8);
+  opacity: 0.6;
+}
+
+.level-db {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  font: var(--md-sys-typescale-label-small);
+  font-size: 10px;
+  line-height: 1;
+  color: var(--on-surface);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 3px var(--md-sys-color-surface);
+}
+
+.level-meter.none {
+  opacity: 0.5;
+}

@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
-import type { ClientAction, ServerMessage } from '../shared/types';
+import type { AudioLevels, ClientAction, ServerMessage } from '../shared/types';
 import type { AppSettingsPatch, ProductionSettings } from '../shared/settings';
 import { WEB_DIST_DIR } from './core/config';
 import type { UebApp } from './core/app';
@@ -212,6 +212,26 @@ export function createHttpServer(app: UebApp): Server {
     const wait = Math.max(0, 120 - (Date.now() - lastSent));
     pending = setTimeout(broadcast, wait);
   });
+
+  // Pegel getrennt vom Zustand, damit nicht 10× pro Sekunde alles neu gesendet wird
+  const sendLevels = (levels: AudioLevels) => {
+    const msg = JSON.stringify({ type: 'levels', levels } satisfies ServerMessage);
+    for (const ws of wss.clients) if (ws.readyState === ws.OPEN) ws.send(msg);
+  };
+  app.obs.on('levels', sendLevels);
+  // Simulation: erfundene Pegel, damit die Anzeige zu sehen ist
+  const simTimer = setInterval(() => {
+    if (app.obs.active || !app.active?.simulation) return;
+    const t = Date.now() / 1000;
+    const levels: AudioLevels = {};
+    app.active.getState().feeds.forEach((f, i) => {
+      const wave = (k: number) => -30 + 16 * Math.sin(t * (1.3 + k) + i * 1.7) + 8 * Math.random();
+      levels[f.id] = { game: Math.min(-2, wave(0)), mic: f.mic ? Math.min(-3, wave(0.9) - 8) : null };
+    });
+    sendLevels(levels);
+  }, 120);
+  simTimer.unref?.();
+  server.on('close', () => clearInterval(simTimer));
 
   wss.on('connection', (ws) => {
     send(ws, { type: 'state', state: app.getState() });

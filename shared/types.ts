@@ -231,5 +231,11 @@ export interface ClientAction {
   payload?: unknown;
 }
 
+/** Pegel je Runner in dB (−60 = Stille); null = keine Quelle in OBS */
+export type AudioLevels = Record<string, { game: number | null; mic: number | null }>;
+
 export type ServerMessage =
-  { type: 'state'; state: AppState } | { type: 'error'; message: string } | { type: 'ok'; action: string };
+  | { type: 'state'; state: AppState }
+  | { type: 'error'; message: string }
+  | { type: 'ok'; action: string }
+  | { type: 'levels'; levels: AudioLevels };
