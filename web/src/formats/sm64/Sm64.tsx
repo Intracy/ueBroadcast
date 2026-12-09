@@ -445,7 +445,6 @@ export function sm64BoardData(production: ProductionState, now: number, offset: 
   if (s.scoring === 'score') return scoreBoardData(s, now, offset);
   const columns: BoardColumn[] = [
     { key: 'status', label: 'Status' },
-    { key: 'split', label: 'Aktueller Split' },
     { key: 'stars', label: s.goalStars >= 16 ? 'Sterne' : 'Fortschritt', numeric: true },
     { key: 'time', label: 'Zeit', numeric: true },
     { key: 'delta', label: 'Δ PB', numeric: true },
@@ -477,7 +476,6 @@ export function sm64BoardData(production: ProductionState, now: number, offset: 
       active,
       cells: {
         status: { text: r ? PHASE_LABEL[r.phase] : '–', tone: active ? 'good' : 'muted' },
-        split: { text: active && r?.splitName ? r.splitName : '–', tone: active ? undefined : 'muted' },
         stars: {
           text: r ? progressLabel(r.stars, r.splitIndex, s.goalStars, s.splits.length).replace(' ★', '') : '–',
           tone: 'accent',

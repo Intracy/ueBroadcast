@@ -120,3 +120,23 @@ describe('Tabellen-Grafiken: Herausanimieren', () => {
     expect(fullBoardExitMs(3)).toBeGreaterThanOrEqual(240 + 400);
   });
 });
+
+describe('Vollbild-Tabelle: Spalten', () => {
+  it('zeigt keinen aktuellen Split mehr', async () => {
+    const { sm64BoardData } = await import('../web/src/formats/sm64/Sm64');
+    const p = new Production(
+      {
+        id: 's',
+        name: 'S',
+        format: 'sm64-marathon',
+        feeds: [{ id: 'r1', label: 'A' }],
+        simulation: { enabled: false },
+      },
+      sm64Format,
+      { obs: new ObsController(null), twitch: new TwitchClient(null), publicUrl: 'http://x', persist: false },
+    );
+    const board = sm64BoardData(p.getState(), Date.now(), 0)!;
+    expect(board.columns.map((c) => c.label)).not.toContain('Aktueller Split');
+    expect(board.rows[0].cells.split).toBeUndefined();
+  });
+});
