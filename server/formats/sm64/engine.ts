@@ -344,11 +344,12 @@ export class Sm64Engine {
     };
   }
 
-  /** Score V3 aus der Run-Historie (chronologisch, ohne rückwirkende Aufwertung). */
+  /** Scoring V4 aus der kompletten Run-Historie (chronologisch, ohne rückwirkende Aufwertung). */
   score(): ScoreResult {
     return computeScores(
       this.runners.map((r) => ({ feedId: r.feedId, targetMs: r.targetMs })),
       this.runs,
+      this.day,
     );
   }
 
@@ -363,7 +364,17 @@ export class Sm64Engine {
         return {
           ...run,
           name: names.get(run.feedId) ?? run.feedId,
-          points: p ? { performance: p.performancePoints, grind: p.grindPoints, rate: p.rate, bestMs: p.bestMs } : null,
+          points: p
+            ? {
+                eventDay: p.eventDay,
+                targetMs: p.targetMs,
+                refMs: p.refMs,
+                rate: p.rate,
+                performance: p.performancePoints,
+                grind: p.grindPoints,
+                total: p.total,
+              }
+            : null,
         };
       });
   }

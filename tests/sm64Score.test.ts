@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { computeScores, formatDeviation, formatPoints, performanceRate } from '../shared/sm64Score';
+import {
+  best3Avg,
+  computeScores,
+  day2Target,
+  formatDeviation,
+  formatPoints,
+  formatRate,
+  performanceRate,
+} from '../shared/sm64Score';
 import { Sm64Engine } from '../server/formats/sm64/engine';
 import { DEFAULT_SPLITS } from '../server/formats/sm64/splits';
 import { assignDemoClasses, demoHistory, sm64Format } from '../server/formats/sm64';
@@ -7,77 +15,127 @@ import type { Sm64State } from '../shared/sm64';
 
 const MIN = 60_000;
 
-describe('Performance-Rate', () => {
-  it('trifft die Stützstellen der Tabelle', () => {
-    expect(performanceRate(-10)).toBe(150);
-    expect(performanceRate(-5)).toBe(125);
-    expect(performanceRate(0)).toBe(100);
-    expect(performanceRate(10)).toBe(75);
-    expect(performanceRate(20)).toBe(50);
-    expect(performanceRate(30)).toBe(25);
+// Testvektoren aus „SM64_Scoring_V4_Formel_Export.md“ (Abschnitt 6)
+describe('Scoring V4: Faktor', () => {
+  it('trifft die Werte der Faktor-Tabelle', () => {
+    const table: Array<[number, number]> = [
+      [-20, 1.15],
+      [-15, 1.15],
+      [-10, 1.075],
+      [-5, 1.0],
+      [0, 1.0],
+      [5, 1.0],
+      [15, 0.85],
+      [25, 0.7],
+      [30, 0.7],
+    ];
+    for (const [dev, f] of table) expect(performanceRate(dev)).toBeCloseTo(f, 4);
   });
 
-  it('interpoliert linear und begrenzt auf 25–150', () => {
-    expect(performanceRate(-7.5)).toBeCloseTo(137.5);
-    expect(performanceRate(5)).toBeCloseTo(87.5);
-    expect(performanceRate(25)).toBeCloseTo(37.5);
-    expect(performanceRate(-40)).toBe(150);
-    expect(performanceRate(80)).toBe(25);
+  it('bildet die Referenzzeit aus den besten 3 und passt die Sonntags-Zielzeit an', () => {
+    expect(best3Avg([52.3, 51.8, 53.0, 50.4])).toBeCloseTo(51.5, 4);
+    expect(best3Avg([50])).toBe(50);
+    expect(day2Target(50, [52.3, 51.8, 53.0, 50.4])).toBeCloseTo(51.5, 4);
+    expect(day2Target(60, [50, 51, 52])).toBeCloseTo(57, 4); // unter 95 % → begrenzt
+    expect(day2Target(50, [60, 61, 62])).toBeCloseTo(52.5, 4); // über 105 % → begrenzt
+    expect(day2Target(50, [])).toBe(50);
   });
 });
 
-describe('Score V3', () => {
-  it('rechnet einen Run wie in der Spezifikation', () => {
-    // Zielzeit 60:00, Run 54:00 → Abweichung −10 % → Rate 150
-    const { runners, runs } = computeScores(
-      [{ feedId: 'a', targetMs: 60 * MIN }],
-      [{ id: '1', feedId: 'a', ms: 54 * MIN, at: 1 }],
-    );
-    // anrechenbar 54 min; Rohpunkte 54/30 × 150 = 270 → 270/4800 × 7000 = 393,75
-    expect(runs[0].rate).toBe(150);
-    expect(runs[0].performancePoints).toBeCloseTo(393.75);
-    // Grind 54/960 × 3000 = 168,75
-    expect(runs[0].grindPoints).toBeCloseTo(168.75);
-    expect(runners[0].total).toBeCloseTo(562.5);
-    expect(runners[0].deviationPct).toBeCloseTo(-10);
+/** Testfall in ms umrechnen und je Run die Werte der Tabelle prüfen. */
+function checkCase(
+  targetMin: number,
+  runs: Array<[1 | 2, number]>,
+  expected: Array<[number, number, number, number, number, number, number, number]>,
+) {
+  const day = (d: 1 | 2) => (d === 1 ? '2026-12-12' : '2026-12-13');
+  const input = runs.map(([d, t], i) => ({ id: String(i + 1), feedId: 'a', ms: t * MIN, at: i + 1, day: day(d) }));
+  const res = computeScores([{ feedId: 'a', targetMs: targetMin * MIN }], input);
+  expect(res.runs).toHaveLength(expected.length);
+  res.runs.forEach((r, i) => {
+    const [ziel, ref, abw, faktor, perf, grind, gesamt] = expected[i].slice(1);
+    expect(r.targetMs / MIN).toBeCloseTo(ziel, 4);
+    expect(r.refMs / MIN).toBeCloseTo(ref, 4);
+    expect(r.deviationPct).toBeCloseTo(abw, 3);
+    expect(r.rate).toBeCloseTo(faktor, 4);
+    expect(r.performanceTotal).toBeCloseTo(perf, 3);
+    expect(r.grindTotal).toBeCloseTo(grind, 3);
+    expect(r.total).toBeCloseTo(gesamt, 3);
   });
+  return res;
+}
 
-  it('rechnet höchstens die Zielzeit als Dauer an', () => {
-    // Run 70 min bei Ziel 60 min: Abweichung +16,67 % → Rate 58,33, Dauer 60 min
-    const { runs, runners } = computeScores(
-      [{ feedId: 'a', targetMs: 60 * MIN }],
-      [{ id: '1', feedId: 'a', ms: 70 * MIN, at: 1 }],
-    );
-    expect(runs[0].creditedMin).toBe(60);
-    expect(runs[0].rate).toBeCloseTo(58.333, 2);
-    expect(runs[0].grindPoints).toBeCloseTo(187.5);
-    expect(runners[0].creditedMs).toBe(60 * MIN);
-    expect(runners[0].totalRunMs).toBe(70 * MIN);
-  });
-
-  it('wertet frühere Runs nach einer neuen Bestzeit nicht auf', () => {
-    // 1. Run 66 min (+10 % → 75), 2. Run 54 min (−10 % → 150), 3. Run 60 min (Bestzeit bleibt 54 → 150)
-    const { runs, runners } = computeScores(
-      [{ feedId: 'a', targetMs: 60 * MIN }],
+describe('Scoring V4: Testfälle', () => {
+  it('Testfall A – Zielzeit 50, Sonntags-Ziel 51,5', () => {
+    const res = checkCase(
+      50,
       [
-        { id: '3', feedId: 'a', ms: 60 * MIN, at: 30 },
-        { id: '1', feedId: 'a', ms: 66 * MIN, at: 10 },
-        { id: '2', feedId: 'a', ms: 54 * MIN, at: 20 },
+        [1, 52.3],
+        [1, 51.8],
+        [1, 53.0],
+        [1, 50.4],
+        [2, 51.2],
+        [2, 49.7],
+        [2, 50.9],
+      ],
+      [
+        [1, 50, 52.3, 4.6, 1.0, 271.7391, 208.3333, 480.0725],
+        [2, 50, 52.05, 4.1, 1.0, 543.4783, 416.6667, 960.1449],
+        [3, 50, 52.3667, 4.7333, 1.0, 815.2174, 625.0, 1440.2174],
+        [4, 50, 51.5, 3.0, 1.0, 1086.9565, 833.3333, 1920.2899],
+        [5, 51.5, 51.1333, -0.712, 1.0, 1365.2174, 1046.6667, 2411.8841],
+        [6, 51.5, 50.4333, -2.0712, 1.0, 1635.3261, 1253.75, 2889.0761],
+        [7, 51.5, 50.3333, -2.2654, 1.0, 1911.9565, 1465.8333, 3377.7899],
       ],
     );
-    expect(runs.map((r) => r.id)).toEqual(['1', '2', '3']);
-    expect(runs.map((r) => Math.round(r.rate * 1000) / 1000)).toEqual([75, 150, 150]);
-    // Run 1: 60/30 × 75 = 150 roh; Run 2: 54/30 × 150 = 270; Run 3: 60/30 × 150 = 300 → 720 roh
-    expect(runners[0].performancePoints).toBeCloseTo((720 / 4800) * 7000);
-    expect(runners[0].finishes).toBe(3);
-    expect(runners[0].bestMs).toBe(54 * MIN);
+    // Übersicht am Sonntag: Stand nach dem letzten Run, Sonntags-Ziel
+    const x = computeScores(
+      [{ feedId: 'a', targetMs: 50 * MIN }],
+      res.runs.map((r, i) => ({
+        id: r.id,
+        feedId: 'a',
+        ms: [52.3, 51.8, 53, 50.4, 51.2, 49.7, 50.9][i] * MIN,
+        at: i + 1,
+        day: i < 4 ? '2026-12-12' : '2026-12-13',
+      })),
+      '2026-12-13',
+    ).runners[0];
+    expect(x.total).toBeCloseTo(3377.7899, 3);
+    expect(x.dayTargetMs! / MIN).toBeCloseTo(51.5, 4);
+    expect(x.refMs! / MIN).toBeCloseTo(50.3333, 4);
+    expect(x.bestMs).toBe(49.7 * MIN);
+    expect(x.finishes).toBe(7);
   });
 
-  it('deckelt Performance bei 7.000 und Grind bei 3.000', () => {
-    const many = Array.from({ length: 40 }, (_, i) => ({ id: String(i), feedId: 'a', ms: 50 * MIN, at: i }));
+  it('Testfall B – Zielzeit 60, Faktor über 1, Sonntags-Ziel auf 57 begrenzt', () => {
+    checkCase(
+      60,
+      [
+        [1, 50.0],
+        [1, 51.0],
+        [1, 52.0],
+        [2, 49.0],
+      ],
+      [
+        [1, 60, 50.0, -16.6667, 1.15, 312.5, 208.3333, 520.8333],
+        [2, 60, 50.5, -15.8333, 1.15, 631.25, 420.8333, 1052.0833],
+        [3, 60, 51.0, -15.0, 1.15, 956.25, 637.5, 1593.75],
+        [4, 57, 50.0, -12.2807, 1.1092, 1251.6376, 841.6667, 2093.3043],
+      ],
+    );
+  });
+
+  it('deckelt Performance bei 6.000 und Grind bei 4.000', () => {
+    const many = Array.from({ length: 40 }, (_, i) => ({
+      id: String(i),
+      feedId: 'a',
+      ms: 50 * MIN,
+      at: i,
+      day: '2026-12-12',
+    }));
     const { runners } = computeScores([{ feedId: 'a', targetMs: 60 * MIN }], many);
-    expect(runners[0].performancePoints).toBe(7000);
-    expect(runners[0].grindPoints).toBe(3000);
+    expect(runners[0].performancePoints).toBe(6000);
+    expect(runners[0].grindPoints).toBe(4000);
     expect(runners[0].total).toBe(10000);
   });
 
@@ -93,11 +151,24 @@ describe('Score V3', () => {
     expect(runners[1]).toMatchObject({ total: 0, finishes: 0, bestMs: null, rate: null });
   });
 
-  it('formatiert Punkte und Abweichung für die Anzeige', () => {
+  it('rechnet nach einer Korrektur aus der kompletten Historie neu (Sonntags-Ziel folgt dem Samstag)', () => {
+    const base = [
+      { id: '1', feedId: 'a', ms: 50 * MIN, at: 1, day: '2026-12-12' },
+      { id: '2', feedId: 'a', ms: 49 * MIN, at: 2, day: '2026-12-13' },
+    ];
+    const before = computeScores([{ feedId: 'a', targetMs: 60 * MIN }], base).runs[1];
+    expect(before.targetMs / MIN).toBeCloseTo(57, 4);
+    // Samstags-Run auf 62 min korrigiert → Sonntags-Ziel 62 (liegt innerhalb 57 bis 63)
+    const after = computeScores([{ feedId: 'a', targetMs: 60 * MIN }], [{ ...base[0], ms: 62 * MIN }, base[1]]).runs[1];
+    expect(after.targetMs / MIN).toBeCloseTo(62, 4);
+  });
+
+  it('formatiert Punkte, Faktor und Abweichung für die Anzeige', () => {
     expect(formatPoints(4213.6)).toBe('4.214');
+    expect(formatRate(1.10916)).toBe('1,11');
+    expect(formatRate(null)).toBe('–');
     expect(formatDeviation(-4.25)).toBe('−4,3 %');
     expect(formatDeviation(12)).toBe('+12,0 %');
-    expect(formatDeviation(null)).toBe('–');
   });
 });
 
@@ -133,11 +204,14 @@ describe('Score in der SM64-Engine', () => {
     expect(engine.runs).toHaveLength(3);
     expect(engine.runs[0]).toMatchObject({ feedId: 'r1', ms: 66 * MIN, source: 'relay' });
     const board = engine.leaderboard();
-    // Beta: 328,1 + 140,6 = 468,8; Alpha: 218,8 + 187,5 = 406,3; Gamma ohne Zielzeit hinten
-    expect(board.map((r) => r.feedId)).toEqual(['r2', 'r1', 'r3']);
+    // V4: Alpha 60 min angerechnet × 0,925 → 301,6 + 250 = 551,6; Beta 45 min × 1,075 → 262,9 + 187,5 = 450,4
+    // Gamma ohne Zielzeit hinten
+    expect(board.map((r) => r.feedId)).toEqual(['r1', 'r2', 'r3']);
+    expect(board[0].score.total).toBeCloseTo(551.63, 1);
+    expect(board[1].score.total).toBeCloseTo(450.41, 1);
     expect(board[0].value).toBe(formatPoints(board[0].score.total));
     expect(board[2].value).toBe('–');
-    expect(board[0].scoreClass).toBe('ROOKIE');
+    expect(board[1].scoreClass).toBe('ROOKIE');
   });
 
   it('lässt Runs nachtragen, korrigieren und löschen und rechnet neu', () => {

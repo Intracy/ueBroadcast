@@ -56,7 +56,7 @@ export interface Sm64LeaderboardRow {
   bestEventMs: number | null;
   finishedRuns: number;
   totalStars: number;
-  /** Score V3 dieses Runners (immer berechnet, auch wenn eine andere Wertung aktiv ist) */
+  /** Scoring V4 dieses Runners (immer berechnet, auch wenn eine andere Wertung aktiv ist) */
   score: RunnerScore;
   scoreClass: Sm64Class | null;
 }
@@ -79,7 +79,19 @@ export interface Sm64Run {
 export interface Sm64RunView extends Sm64Run {
   name: string;
   /** null = Runner hat keine Zielzeit */
-  points: { performance: number; grind: number; rate: number; bestMs: number } | null;
+  points: {
+    /** Event-Tag: 1 = Samstag, 2 = Sonntag */
+    eventDay: 1 | 2;
+    /** Zielzeit, die für diesen Run galt */
+    targetMs: number;
+    /** Referenzzeit (Schnitt der besten 3) nach diesem Run */
+    refMs: number;
+    rate: number;
+    performance: number;
+    grind: number;
+    /** Gesamtstand des Runners nach diesem Run */
+    total: number;
+  } | null;
 }
 
 export interface Sm64State {

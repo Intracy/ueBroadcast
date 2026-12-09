@@ -8,7 +8,7 @@ import type { ProductionState } from '../../../../shared/types';
 import type { BoardColumn, BoardData, BoardRow } from '../board';
 import { RankBadge } from '../../overlay/EventBackdrop';
 import { progressLabel } from '../../../../shared/sm64Categories';
-import { formatDeviation, formatPoints } from '../../../../shared/sm64Score';
+import { formatDeviation, formatPoints, formatRate } from '../../../../shared/sm64Score';
 import type { Sm64LeaderboardRow, Sm64RunView } from '../../../../shared/sm64';
 
 const SCORING_LABEL: Record<Sm64Scoring, string> = {
@@ -148,13 +148,14 @@ function ScoreTable({ rows }: { rows: Sm64LeaderboardRow[] }) {
             <th>#</th>
             <th>Runner</th>
             <th>Klasse</th>
-            <th title="Beste gewertete Zeit des Events">Event-PB</th>
-            <th title="Individuelle Zielzeit">Ziel</th>
-            <th title="Abweichung der Event-PB zur Zielzeit">Abw.</th>
-            <th title="Aktuelle Performance-Rate (25–150)">Rate</th>
+            <th title="Schnellster abgeschlossener Run des Events">Event-PB</th>
+            <th title="Referenzzeit: Schnitt der besten 3 Runs – Grundlage des Faktors">Ø Top 3</th>
+            <th title="Zielzeit, die heute gilt (Sonntag: an den Samstag angepasst, höchstens ±5 %)">Ziel</th>
+            <th title="Abweichung der Referenzzeit zur Zielzeit">Abw.</th>
+            <th title="Aktueller Performance-Faktor (0,70–1,15)">Faktor</th>
             <th title="Gewertete Runs">Runs</th>
-            <th title="Performance-Punkte (max. 7.000)">Perf.</th>
-            <th title="Grind-Punkte (max. 3.000)">Grind</th>
+            <th title="Performance-Punkte (max. 6.000)">Perf.</th>
+            <th title="Grind-Punkte (max. 4.000)">Grind</th>
             <th>Score</th>
           </tr>
         </thead>
@@ -167,11 +168,20 @@ function ScoreTable({ rows }: { rows: Sm64LeaderboardRow[] }) {
                 <td>{row.name}</td>
                 <td>{row.scoreClass ?? '–'}</td>
                 <td className="num">{formatDuration(x.bestMs, true)}</td>
-                <td className={`num ${x.targetMs === null ? 'bad-text' : ''}`}>
-                  {x.targetMs === null ? 'fehlt' : formatDuration(x.targetMs)}
+                <td className="num">{formatDuration(x.refMs === null ? null : Math.round(x.refMs), true)}</td>
+                <td
+                  className={`num ${x.targetMs === null ? 'bad-text' : ''}`}
+                  title={
+                    x.targetMs !== null && x.dayTargetMs !== x.targetMs
+                      ? `Sonntags-Ziel (ursprünglich ${formatDuration(x.targetMs)})`
+                      : undefined
+                  }
+                >
+                  {x.dayTargetMs === null ? 'fehlt' : formatDuration(Math.round(x.dayTargetMs))}
+                  {x.targetMs !== null && x.dayTargetMs !== x.targetMs ? ' *' : ''}
                 </td>
                 <td className="num">{formatDeviation(x.deviationPct)}</td>
-                <td className="num">{x.rate === null ? '–' : Math.round(x.rate)}</td>
+                <td className="num">{formatRate(x.rate)}</td>
                 <td className="num">{x.finishes}</td>
                 <td className="num">{formatPoints(x.performancePoints)}</td>
                 <td className="num">{formatPoints(x.grindPoints)}</td>
@@ -183,6 +193,11 @@ function ScoreTable({ rows }: { rows: Sm64LeaderboardRow[] }) {
           })}
         </tbody>
       </table>
+      {rows.some((r) => r.score.targetMs !== null && r.score.dayTargetMs !== r.score.targetMs) && (
+        <p className="muted small">
+          * Sonntags-Ziel: Schnitt der besten 3 Samstags-Runs, höchstens ±5 % um die Zielzeit.
+        </p>
+      )}
       {missing.length > 0 && (
         <p className="small bad-text">
           Ohne Zielzeit (keine Punkte): {missing.join(', ')} – in den Einstellungen beim Runner eintragen.
@@ -246,7 +261,8 @@ function RunList({ state }: { state: Sm64State }) {
               <th>Runner</th>
               <th>Zeit</th>
               <th>Quelle</th>
-              <th title="Performance-Rate beim Abschluss">Rate</th>
+              <th title="Event-Tag und Referenzzeit (Ø Top 3) nach diesem Run">Tag · Ø Top 3</th>
+              <th title="Performance-Faktor dieses Runs">Faktor</th>
               <th title="Performance-Punkte dieses Runs">Perf.</th>
               <th title="Grind-Punkte dieses Runs">Grind</th>
               <th />
@@ -297,7 +313,12 @@ function RunRow({ run }: { run: Sm64RunView }) {
         )}
       </td>
       <td className="muted">{SOURCE_LABEL[run.source] ?? run.source}</td>
-      <td className="num">{run.points ? Math.round(run.points.rate) : '–'}</td>
+      <td className="num">
+        {run.points
+          ? `${run.points.eventDay === 1 ? 'Sa' : 'So'} · ${formatDuration(Math.round(run.points.refMs), true)}`
+          : '–'}
+      </td>
+      <td className="num">{run.points ? formatRate(run.points.rate) : '–'}</td>
       <td className="num">{run.points ? formatPoints(run.points.performance) : '–'}</td>
       <td className="num">{run.points ? formatPoints(run.points.grind) : '–'}</td>
       <td className="controls">
