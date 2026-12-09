@@ -1,15 +1,91 @@
+<p align="center">
+  <img src="docs/images/header.jpg" alt="ueBroadcast – Bildregie und Live-Grafik im Browser für OBS" width="100%">
+</p>
+
+<p align="center">
+  <a href="docs/RUNNER-SETUP.md"><b>🎮 Runner-Setup-Guide</b></a> ·
+  <a href="#schnellstart">🚀 Schnellstart</a> ·
+  <a href="#funktionen">✨ Funktionen</a> ·
+  <a href="#das-mario-64-event-einrichten">⭐ Mario-64-Event einrichten</a> ·
+  <a href="docs/KONZEPT.md">📐 Konzept</a>
+</p>
+
+> **Du bist Runner?** Alles, was du einstellen musst – OBS, virtuelles Audiokabel, die zwei VDO.Ninja-Links (Spielbild + Spielton und Mikrofon) und LiveSplit – steht Schritt für Schritt im **[Runner-Setup-Guide](docs/RUNNER-SETUP.md)**.
+
 # ueBroadcast
 
-Browserbasiertes Broadcast- und Regie-Tool für OBS. Eine Bildregie-Person steuert damit viele Feeds gleichzeitig: Multiview, Vorschau/Programm, Layouts, Take, Audio-Follow, Grafik-Overlay, Störungsalarm und ein Highlight-Radar, das die spannendsten Momente vorschlägt.
+**ueBroadcast** ist eine browserbasierte Bildregie für OBS. Eine Person steuert damit ein Live-Event mit vielen Remote-Feeds: Multiview, Vorschau und Programm, Layouts per Tastendruck, Take, Ton, Sendegrafik, Live-Tabellen und Störungsalarm. Ein Highlight-Radar schlägt vor, wo gerade die Spannung liegt – auf Wunsch schneidet ein Autopilot selbst.
 
-ueBroadcast ist in **Produktionsumgebungen** organisiert. Jede Produktion nutzt ein **Format**, das die inhaltliche Logik mitbringt:
+Gebaut für das **70 Star Invitational** (Super Mario 64, zwei Tage, Remote-Runner per VDO.Ninja, LiveSplit-Anbindung, Kommentar-Team), aufgebaut als allgemeines Werkzeug mit **Produktionen** und **Formaten**:
 
-| Format          | Wofür                                                                                | Status                       |
-| --------------- | ------------------------------------------------------------------------------------ | ---------------------------- |
-| `sm64-marathon` | Super-Mario-64-Speedrun-Event (70 Stars) mit ca. 10 Remote-Runnern, Host + Kommentar | erstes Event, voll ausgebaut |
-| `multicam`      | Talk, Podcast, Panel, Bühne: Kameras, Bauchbinden, Ablaufplan                        | Vorlage für weitere Formate  |
+| Format          | Wofür                                                                         | Status                       |
+| --------------- | ----------------------------------------------------------------------------- | ---------------------------- |
+| `sm64-marathon` | Super-Mario-64-Speedrun-Event (70 Stars) mit Remote-Runnern, Host + Kommentar | erstes Event, voll ausgebaut |
+| `multicam`      | Talk, Podcast, Panel, Bühne: Kameras, Bauchbinden, Ablaufplan                 | Vorlage für weitere Formate  |
 
-Weitere Event-Formate lassen sich ergänzen, ohne den Kern anzufassen – siehe [docs/FORMATE.md](docs/FORMATE.md). Das zugrunde liegende Konzept steht in [docs/KONZEPT.md](docs/KONZEPT.md).
+Weitere Event-Formate lassen sich ergänzen, ohne den Kern anzufassen – siehe [docs/FORMATE.md](docs/FORMATE.md). Das Konzept steht in [docs/KONZEPT.md](docs/KONZEPT.md).
+
+## Funktionen
+
+### Regie im Browser
+
+<img src="docs/images/regie.jpg" alt="Regie-Oberfläche mit Vorschau, Programm, TAKE, Layouts, Highlight-Radar und Runner-Kacheln" width="100%">
+
+- **Vorschau und Programm** wie an einem Bildmischer: Szene in der Vorschau bauen, mit **TAKE** (oder `Enter`) auf Sendung – optional mit Stinger.
+- **Layouts per Taste:** Einzel, Duell, Haupt + 3, 4er bis 9er, Alle, **Alle + Kommentar**, Starting Soon, Pause.
+- **Multiview** aller Runner mit Live-Bild, Sternen, Split, Laufzeit, Abstand zur PB – und **„offline“ in Rot**, solange von einem Runner kein Bild ankommt.
+- **Highlight-Radar:** sortiert nach PB-Pace, Endphase, Duellen und frischen Zieleinläufen. Der **Autopilot** schneidet danach, wenn die Regie Pause macht.
+- **Störungs-Handling:** Fällt ein Feed auf Sendung aus, kommt eine Meldung und der nächstbeste Runner springt ein.
+- Läuft auf Mac, Windows und der Synology NAS. Ohne OBS und ohne Runner probt man im **Simulationsmodus**.
+
+### Szenen für jede Lage
+
+| Alle + Kommentar                                                              | Duell                                                     | Haupt + 3                                                      |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------- |
+| <img src="docs/images/szene-alle-kommentar.jpg" alt="Szene Alle + Kommentar"> | <img src="docs/images/szene-duell.jpg" alt="Szene Duell"> | <img src="docs/images/szene-haupt3.jpg" alt="Szene Haupt + 3"> |
+| Kommentar-Kamera fest in der Mitte, alle Runner außen herum                   | Zwei Runner groß, darunter die Live-Tabelle               | Hauptbild plus drei Nebenbilder und Tabelle                    |
+
+- **Namensschilder** mit Sternen, Laufzeit und Abstand zur PB an jeder Kachel.
+- **Ton-Symbol** (Lautsprecher/Mikro) an den Runnern, deren Ton gerade im Stream läuft – ab drei Runnern im Bild.
+- Event-Logo und Partner-Logo setzen sich automatisch in die freie Fläche.
+
+### Live-Tabellen und Wertung
+
+| Mini-Tabelle                                                                | Tabelle im Vollbild                                                    | Solo-Stats                                                            |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| <img src="docs/images/mini-tabelle.jpg" alt="Mini-Tabelle als Lower Third"> | <img src="docs/images/tabelle-vollbild.jpg" alt="Tabelle im Vollbild"> | <img src="docs/images/solo-stats.jpg" alt="Solo-Stats eines Runners"> |
+| Top 5 mit Punkten, Sternen und Run-Zeit                                     | Alle Stats, Klassen in Gold, Silber und Bronze                         | Werte des Runners im Einzelbild                                       |
+
+- **Wertung nach Bestzeit, Sternen oder Punkten.** Der Punkte-Score (bis 10.000) kombiniert **Performance** – Tempo im Vergleich zur eigenen Zielzeit – und **Grind** – gespielte Run-Minuten.
+- Es zählen **nur vollständig durchgespielte Runs**: Resets, übersprungene Splits und zurückgenommene Ziele werden erkannt.
+- **Gewertete Runs** lassen sich in der Regie nach Runner filtern, korrigieren, nachtragen und löschen.
+
+### Kommentar
+
+- Die OBS-Szene der Kommentatoren läuft **dauerhaft im Hintergrund** – die Kamera ist sofort da, ob als **Overlay**, im **Vollbild** oder fest im Raster.
+- **Kommentar-Ton** ist in jeder Szene außer Starting Soon und Pause zu hören. Spielton und Runner-Mikros werden per **Ducking** leiser, sobald die Kommentatoren sprechen.
+- **Bauchbinde Kommentatoren** per Knopf (`B`); im Kommentar-Vollbild wechseln sich Namen und Mini-Tabelle unten ab.
+
+### Regeln als Folien
+
+|                                                             |                                                                   |
+| ----------------------------------------------------------- | ----------------------------------------------------------------- |
+| <img src="docs/images/regeln-1.jpg" alt="Folie Die Regeln"> | <img src="docs/images/regeln-2.jpg" alt="Folie So wird gewertet"> |
+
+Vier Vollbild-Folien erklären den Zuschauern das Format. Per Knopf oder Taste `H` weiterschalten – alle Elemente fliegen einzeln heraus und herein.
+
+### Runner-Anbindung
+
+- **VDO.Ninja:** je Runner zwei Verbindungen – **Spielbild + Spielton** (OBS Virtuelle Kamera + virtuelles Audiokabel) und **Mikrofon**. ueBroadcast erzeugt die Links und legt die Quellen in OBS an.
+- **LiveSplit:** Das kleine **Split-Relay** schickt Timer und Splits direkt in die Tabellen.
+- **Statusseite:** zeigt für jeden Runner, ob Bild, Mikro und LiveSplit ankommen, und liefert die Nachricht mit allen Links zum Weitergeben.
+- Wie Runner das einrichten: **[Runner-Setup-Guide](docs/RUNNER-SETUP.md)**.
+
+### Einstellungen ohne Dateien
+
+<img src="docs/images/einstellungen.jpg" alt="Einstellungen: Runner, Produktion, OBS-Verbindung" width="100%">
+
+Runner, Zielzeiten, Klassen, Signal-Links, Pegel, Kommentar-Szene, Branding und OBS-Verbindung werden in der Oberfläche gepflegt. **„OBS einrichten“** legt alle Szenen und Quellen in OBS an.
 
 ## Schnellstart
 
@@ -39,7 +115,7 @@ npm install
 npm start
 ```
 
-Dann im Browser **http://localhost:4400** öffnen. Ohne weitere Einstellungen läuft alles im **Simulationsmodus**: zehn simulierte Runner spielen Mario 64 mit sechsfacher Geschwindigkeit, inklusive Splits, Resets, PBs und Feed-Ausfällen. So lässt sich die Regie ohne OBS und ohne Runner ausprobieren und proben.
+Dann im Browser **http://localhost:4400** öffnen. Ohne weitere Einstellungen läuft alles im **Simulationsmodus**: simulierte Runner spielen Mario 64 mit sechsfacher Geschwindigkeit, jeder mit eigener Spielweise, inklusive Splits, Resets, PBs und Feed-Ausfällen. **„Simulation neu starten“** setzt alle wieder auf 0. So lässt sich die Regie ohne OBS und ohne Runner ausprobieren und proben.
 
 ### Auf der Synology NAS (Docker)
 
@@ -131,12 +207,17 @@ Die Oberfläche folgt [Material Design 3](https://m3.material.io): Links sitzt d
 | Feed direkt in den Hauptslot   | „Schnitt“ (Kachel oder Radar)               | –                                      |
 | Twitch-Marker setzen           | Reiter „Sendung“                            | `M`                                    |
 | Tabelle im Vollbild ein/aus    | „Tabelle Vollbild“ unter TAKE               | `L`                                    |
+| Mini-Tabelle ein/aus           | „Mini-Tabelle“ unter TAKE                   | `N`                                    |
+| Solo-Stats ein/aus             | „Solo-Stats“ unter TAKE                     | `I`                                    |
+| Bauchbinde Kommentatoren       | „Bauchbinde Kommentatoren“ unter TAKE       | `B`                                    |
+| Regeln: nächste / vorige Folie | „Regeln“ und „Weiter“ unter TAKE            | `H` / `Umschalt`+`H`                   |
+| Kommentar Overlay / Vollbild   | Kommentar-Leiste                            | `O` / `K`                              |
 
 Weitere Funktionen:
 
 - **Highlight-Radar** (rechts): sortiert die Runner nach Spannung, also PB-Pace, Endphase ab 60 Sternen, Duelle, frische Zieleinläufe und „lange nicht im Bild“. Mit „→ Vorschau“ oder „Duell“ geht der Vorschlag in die Vorschau.
 - **Autopilot** (oben rechts): schneidet nach dem Radar selbst, mit Mindesthaltezeit (`autopilot.minHoldSec`). Gedacht für ruhige Phasen und Pausen der Regie. Er startet nach jedem Neustart ausgeschaltet.
-- **Audio-Follow**: nur der Feed im Hauptslot ist hörbar.
+- **Ton**: In Einzel und Duell sind die gezeigten Runner automatisch zu hören, in größeren Szenen schaltet die Regie Spielton und Mikro je Runner per Knopf („An“). Ein Lautsprecher-Symbol im Bild zeigt den Zuschauern, wessen Ton läuft. Der Kommentar liegt per Ducking immer obenauf.
 - **Störungs-Handling**: Fällt ein Feed auf Sendung aus, kommt sofort eine Meldung und der Feed wird durch den nächstbesten ersetzt. Gibt es keinen Ersatz, schaltet ueBroadcast auf das Pausen-Layout.
 - **Grafik**: Namen/Zeiten in den Slots, Ticker „Gleich spannend“, Tabelle und Bauchbinde.
 - **Tabelle**: als Band im freien Platz unter den Feeds („Duell“, „Haupt + 3“), als Vollbild-Grafik mit allen Stats (Status, Split, Sterne, Zeit, Δ PB, PB, Runs, Resets …) und auf Wunsch als Lower Third, solange der Kommentar im Vollbild ist. Runner auf Sendung sind rot markiert, laufende Runs grün.
@@ -218,7 +299,7 @@ Die Vorlage ist [`productions/sm64-marathon.json`](productions/sm64-marathon.jso
    - **Bild + Spielton** (`?view=<id>&proaudio&videobitrate=4000`) – wird die Quelle „ueB Feed r01“ in OBS.
    - **Mikrofon** (`?view=<id>_mic&novideo`) – wird die Quelle „ueB Mikro r01“ in der Szene „ueB Mikros“, die außerhalb des Bildes in beiden Programm-Szenen liegt.
 
-   Darunter stehen die passenden Sende-Links für den Runner; **„Alles für … kopieren“** legt beide Links und den Relay-Code als fertigen Text in die Zwischenablage. Wie der Runner sie einrichtet, steht in der Runner-Anleitung.
+   Darunter stehen die passenden Sende-Links für den Runner; **„Alles für … kopieren“** legt beide Links und den Relay-Code als fertigen Text in die Zwischenablage. Wie der Runner sie einrichtet, steht im [Runner-Setup-Guide](docs/RUNNER-SETUP.md).
 
 4. **Mikros in der Regie:** Jede Runner-Kachel hat einen Mikro-Knopf (Auto → An → Aus), dazu die Liste **Sendung → Runner-Mikros**. Auto öffnet die Mikros der Runner, die groß im Bild sind (Einzel, Haupt, Duell – höchstens zwei); in 4er, Alle und im Kommentar-Vollbild sind alle zu. Der Spielton folgt weiter dem Hauptbild (Audio-Follow).
 5. **Split-Relay (LiveSplit):** ueBroadcast öffnet neben der Regie einen zweiten Port nur für Split-Daten (`UEB_PORT + 1`, also 4401; `UEB_RELAY_PORT=0` schaltet ihn ab). Über ihn ist nichts anderes erreichbar.

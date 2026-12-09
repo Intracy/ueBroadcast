@@ -77,6 +77,9 @@ export function streamIdOf(url: string): string | null {
 export const RELAY_EXE_URL = 'https://github.com/Intracy/ueBroadcast/raw/main/runner/ueBroadcast-Split-Relay.exe';
 
 /** Alles, was ein Runner bekommt, als Nachricht zum Weitergeben. */
+/** Runner-Setup-Guide im öffentlichen Repo. */
+export const RUNNER_GUIDE_URL = 'https://github.com/Intracy/uebroadcast/blob/main/docs/RUNNER-SETUP.md';
+
 export function runnerPackage(name: string, links: VdoLinks | null, relayCode: string | null): string {
   const lines = [`70 Star Invitational – deine persönlichen Links, ${name}`, ''];
   if (links) {
@@ -84,6 +87,7 @@ export function runnerPackage(name: string, links: VdoLinks | null, relayCode: s
     lines.push('2) Mikrofon (nur Ton):', links.micPush, '');
   }
   if (relayCode) lines.push('3) Relay-Code für LiveSplit (einmal ins Split-Relay einfügen):', relayCode, '');
+  lines.push('Schritt-für-Schritt-Anleitung (OBS, Audiokabel, VDO.Ninja, LiveSplit):', RUNNER_GUIDE_URL, '');
   lines.push('Bitte nicht weitergeben – die Links sind nur für dich.');
   return lines.join('\n');
 }
