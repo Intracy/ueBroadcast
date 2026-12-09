@@ -665,6 +665,54 @@ export class ObsController extends EventEmitter {
     return notes;
   }
 
+  /**
+   * Bestandsaufnahme für die Fehlersuche: Szenen, Elemente, Quell-Einstellungen und Bildschirmfotos
+   * (Programm, Hintergrund, Overlay) direkt aus OBS.
+   */
+  async diagnose(): Promise<{ report: Record<string, unknown>; shots: Record<string, string> }> {
+    if (!this.active) throw new Error('OBS ist nicht verbunden');
+    const safe = async <T>(fn: () => Promise<T>): Promise<T | { error: string }> => {
+      try {
+        return await fn();
+      } catch (err) {
+        return { error: err instanceof Error ? err.message : String(err) };
+      }
+    };
+    const report: Record<string, unknown> = { at: new Date().toISOString(), status: this.status, spec: this.spec };
+    report.video = await safe(() => this.call('GetVideoSettings'));
+    report.program = await safe(() => this.call('GetCurrentProgramScene'));
+    report.scenes = await safe(() => this.call('GetSceneList'));
+    report.inputs = await safe(() => this.call('GetInputList'));
+    for (const scene of [SCENE_A, SCENE_B, MIC_SCENE]) {
+      report[`items ${scene}`] = await safe(() => this.call('GetSceneItemList', { sceneName: scene }));
+    }
+    for (const input of [
+      OVERLAY_INPUT,
+      BACKGROUND_INPUT,
+      ...(this.spec?.feeds ?? []).map((f) => feedInputName(f.id)),
+    ]) {
+      report[`settings ${input}`] = await safe(() => this.call('GetInputSettings', { inputName: input }));
+    }
+    const shots: Record<string, string> = {};
+    const shot = async (name: string, sourceName: string) => {
+      const r = await safe(() =>
+        this.call<{ imageData: string }>('GetSourceScreenshot', {
+          sourceName,
+          imageFormat: 'png',
+          imageWidth: 960,
+        }),
+      );
+      if ('imageData' in r) shots[name] = r.imageData;
+      else report[`screenshot ${name}`] = r;
+    };
+    const prog = report.program as { currentProgramSceneName?: string; sceneName?: string };
+    const programScene = prog?.currentProgramSceneName ?? prog?.sceneName;
+    if (programScene) await shot('programm', programScene);
+    await shot('hintergrund', BACKGROUND_INPUT);
+    await shot('overlay', OVERLAY_INPUT);
+    return { report, shots };
+  }
+
   /** Belegt die nicht gesendete Szene mit der Komposition und blendet über. */
   async applyProgram(layout: LayoutDef, comp: Composition, hostBox: Rect | null = null): Promise<void> {
     if (!this.active) return;

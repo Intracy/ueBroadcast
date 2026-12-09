@@ -3,6 +3,7 @@ import type { AppState, ProductionSummary } from '../../shared/types';
 import type { AppConfig, ProductionConfig } from './config';
 import { DATA_DIR, loadProductionConfigs, writeJsonFile } from './config';
 import { join } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { AvatarStore, twitchLogin } from './avatars';
 import { publicUrlForObs } from './publicUrl';
 import type { AppSettingsPatch, ProductionSettings, SettingsResponse } from '../../shared/settings';
@@ -70,6 +71,7 @@ export class UebApp extends EventEmitter {
           }
         }
         await this.active?.syncObs();
+        await this.writeObsDiagnosis().catch(() => undefined);
       };
       void sync();
     });
@@ -246,6 +248,27 @@ export class UebApp extends EventEmitter {
     this.emit('change');
   }
 
+  /** Bestandsaufnahme von OBS nach data/obs-diagnose/ schreiben (Bericht + Bildschirmfotos). */
+  async writeObsDiagnosis(): Promise<void> {
+    const { report, shots } = await this.obs.diagnose();
+    const dir = join(DATA_DIR, 'obs-diagnose');
+    mkdirSync(dir, { recursive: true });
+    // Zusätzlich prüfen, ob der Server die Overlay-Seiten selbst ausliefert
+    const urls = [this.obs.currentSpec?.overlayUrl, this.obs.currentSpec?.backgroundUrl].filter(Boolean) as string[];
+    const selfCheck: Record<string, string> = {};
+    for (const u of urls) {
+      selfCheck[u] = await fetch(u, { signal: AbortSignal.timeout(3000) })
+        .then((r) => `HTTP ${r.status}`)
+        .catch((e: unknown) => `Fehler: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    report.selfCheck = selfCheck;
+    writeFileSync(join(dir, 'bericht.json'), JSON.stringify(report, null, 2));
+    for (const [name, data] of Object.entries(shots)) {
+      writeFileSync(join(dir, `${name}.png`), Buffer.from(data.replace(/^data:image\/png;base64,/, ''), 'base64'));
+    }
+    this.active?.addLog('obs', 'OBS-Bestandsaufnahme gespeichert (data/obs-diagnose)');
+  }
+
   /** Simulation der aktiven Produktion schalten, in der Produktionsdatei merken und neu laden. */
   async setSimulation(enabled: boolean): Promise<void> {
     if (!this.active) throw new ActionError('Keine Produktion aktiv');
@@ -311,6 +334,7 @@ export class UebApp extends EventEmitter {
           const notes = await this.obs.setup();
           for (const n of notes) this.active?.addLog('obs', n);
           this.active?.addLog('obs', 'OBS eingerichtet');
+          void this.writeObsDiagnosis().catch(() => undefined);
         } catch (err) {
           if (err instanceof ObsSetupError) {
             for (const n of err.notes) this.active?.addLog('obs', n);
@@ -324,6 +348,9 @@ export class UebApp extends EventEmitter {
         this.emit('change');
         return;
       }
+      case 'obs.diagnose':
+        await this.writeObsDiagnosis();
+        return;
       case 'obs.reconnect':
         await this.obs.reconnect();
         return;
