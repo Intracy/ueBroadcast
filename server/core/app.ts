@@ -4,6 +4,7 @@ import type { AppConfig, ProductionConfig } from './config';
 import { DATA_DIR, loadProductionConfigs, writeJsonFile } from './config';
 import { join } from 'node:path';
 import { AvatarStore, twitchLogin } from './avatars';
+import { publicUrlForObs } from './publicUrl';
 import type { AppSettingsPatch, ProductionSettings, SettingsResponse } from '../../shared/settings';
 import {
   SETTINGS_FILE,
@@ -57,7 +58,21 @@ export class UebApp extends EventEmitter {
     this.twitch = new TwitchClient(cfg.twitch);
     this.obs.on('status', () => this.emit('change'));
     this.obs.on('log', (text: string) => this.active?.addLog('obs', text));
-    this.obs.on('connected', () => void this.active?.syncObs());
+    this.obs.on('connected', () => {
+      // Schon eingerichtet: beim Verbinden fehlende Quellen ergänzen und Adressen abgleichen (ändert nichts doppelt)
+      const sync = async () => {
+        if (this.obs.status.setupDone) {
+          try {
+            const notes = await this.obs.setup();
+            for (const n of notes) this.active?.addLog('obs', n);
+          } catch (err) {
+            this.active?.addLog('obs', `OBS: ${err instanceof Error ? err.message : String(err)}`);
+          }
+        }
+        await this.active?.syncObs();
+      };
+      void sync();
+    });
   }
 
   start(): void {
@@ -105,15 +120,20 @@ export class UebApp extends EventEmitter {
     const def = formatById(config.format)!;
     this.active?.stop();
     this.active?.removeAllListeners();
+    // OBS auf einem anderen Rechner kann „localhost“ nicht laden – dann die Netzwerkadresse dieses Rechners
+    const publicUrl = publicUrlForObs(this.cfg.publicUrl, this.cfg.obsUrl);
     const prod = new Production(config, def, {
       obs: this.obs,
       twitch: this.twitch,
-      publicUrl: this.cfg.publicUrl,
+      publicUrl,
       persist: this.opts.persist,
       avatarUrl: (f) => this.avatars.url(twitchLogin(f.meta?.twitch)),
     });
     prod.on('change', () => this.emit('change'));
     this.active = prod;
+    if (publicUrl !== this.cfg.publicUrl) {
+      prod.addLog('obs', `OBS läuft auf einem anderen Rechner – Overlays werden über ${publicUrl} geladen`);
+    }
     prod.start();
     void prod.syncObs();
     this.avatars.ensure(this.twitchLogins(config));
@@ -176,7 +196,8 @@ export class UebApp extends EventEmitter {
     this.cfg = next;
     if (next.relayToken !== before.relayToken) this.secret = null;
     const obsChanged = next.obsUrl !== before.obsUrl || next.obsPassword !== before.obsPassword;
-    if (next.publicUrl !== before.publicUrl && this.active) this.activate(this.active.config.id);
+    if ((next.publicUrl !== before.publicUrl || next.obsUrl !== before.obsUrl) && this.active)
+      this.activate(this.active.config.id);
     this.active?.addLog('einstellungen', 'App-Einstellungen gespeichert');
     if (obsChanged) {
       this.active?.addLog('obs', next.obsUrl ? `Verbinde mit OBS (${next.obsUrl})` : 'OBS getrennt – Simulationsmodus');

@@ -55,3 +55,14 @@ describe('Offline-Bilder', () => {
     expect(offlineImageFor('none', ['Dävid'])).toBeNull();
   });
 });
+
+describe('Adresse der Overlays für OBS', () => {
+  it('nimmt die Netzwerkadresse, wenn OBS auf einem anderen Rechner läuft', async () => {
+    const { publicUrlForObs } = await import('../server/core/publicUrl');
+    const ips = ['10.8.0.3', '192.168.0.42'];
+    expect(publicUrlForObs('http://localhost:4400', 'ws://192.168.0.185:4455', ips)).toBe('http://192.168.0.42:4400');
+    expect(publicUrlForObs('http://localhost:4400', 'ws://localhost:4455', ips)).toBe('http://localhost:4400');
+    expect(publicUrlForObs('http://mac.local:4400', 'ws://192.168.0.185:4455', ips)).toBe('http://mac.local:4400');
+    expect(publicUrlForObs('http://localhost:4400', null, ips)).toBe('http://localhost:4400');
+  });
+});
