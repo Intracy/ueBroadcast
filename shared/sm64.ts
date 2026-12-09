@@ -1,5 +1,7 @@
 // Datenmodell des Formats „SM64 Marathon“ (Super Mario 64, 70 Stars).
 
+import type { RunnerScore, Sm64Class } from './sm64Score';
+
 export interface Sm64Split {
   name: string;
   /** Sterne insgesamt nach Abschluss dieses Splits */
@@ -10,7 +12,7 @@ export interface Sm64Split {
 
 export type Sm64Phase = 'idle' | 'running' | 'paused' | 'finished' | 'reset';
 
-export type Sm64Scoring = 'bestTime' | 'finishedRuns' | 'totalStars';
+export type Sm64Scoring = 'bestTime' | 'finishedRuns' | 'totalStars' | 'score';
 
 export interface Sm64Runner {
   feedId: string;
@@ -28,6 +30,10 @@ export interface Sm64Runner {
   /** Abstand zur PB am letzten Split (negativ = schneller) */
   deltaMs: number | null;
   pbMs: number | null;
+  /** Individuelle Zielzeit für den Score (Einstellungen → Runner) */
+  targetMs: number | null;
+  /** Klasse für Anzeige und Kommunikation, ohne Einfluss auf die Punkte */
+  scoreClass: Sm64Class | null;
   bestEventMs: number | null;
   bestTodayMs: number | null;
   finishedRuns: number;
@@ -50,6 +56,30 @@ export interface Sm64LeaderboardRow {
   bestEventMs: number | null;
   finishedRuns: number;
   totalStars: number;
+  /** Score V3 dieses Runners (immer berechnet, auch wenn eine andere Wertung aktiv ist) */
+  score: RunnerScore;
+  scoreClass: Sm64Class | null;
+}
+
+/** Ein abgeschlossener, gewerteter Run (Grundlage des Scores). */
+export interface Sm64Run {
+  id: string;
+  feedId: string;
+  /** Run-Zeit in ms */
+  ms: number;
+  /** Abschlusszeitpunkt */
+  at: number;
+  /** Eventtag (YYYY-MM-DD) */
+  day: string;
+  /** relay | manual | simulation | admin */
+  source: string;
+}
+
+/** Run mit den Punkten, die er beim Abschluss bekommen hat (für die Run-Liste der Regie). */
+export interface Sm64RunView extends Sm64Run {
+  name: string;
+  /** null = Runner hat keine Zielzeit */
+  points: { performance: number; grind: number; rate: number; bestMs: number } | null;
 }
 
 export interface Sm64State {
@@ -61,6 +91,8 @@ export interface Sm64State {
   runners: Sm64Runner[];
   leaderboard: Sm64LeaderboardRow[];
   eventBest: { feedId: string; name: string; ms: number; at: number } | null;
+  /** Alle gewerteten Runs, neueste zuerst */
+  runs: Sm64RunView[];
   day: string;
   simulationSpeed: number | null;
 }

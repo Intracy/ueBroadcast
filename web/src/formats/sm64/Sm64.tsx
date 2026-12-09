@@ -8,11 +8,21 @@ import type { ProductionState } from '../../../../shared/types';
 import type { BoardColumn, BoardData, BoardRow } from '../board';
 import { RankBadge } from '../../overlay/EventBackdrop';
 import { progressLabel } from '../../../../shared/sm64Categories';
+import { formatDeviation, formatPoints } from '../../../../shared/sm64Score';
+import type { Sm64LeaderboardRow, Sm64RunView } from '../../../../shared/sm64';
 
 const SCORING_LABEL: Record<Sm64Scoring, string> = {
   bestTime: 'Beste Zeit',
   finishedRuns: 'Beendete Runs',
   totalStars: 'Gesammelte Sterne',
+  score: 'Score',
+};
+
+const SOURCE_LABEL: Record<string, string> = {
+  relay: 'Relay',
+  manual: 'manuell',
+  simulation: 'Simulation',
+  admin: 'nachgetragen',
 };
 
 const PHASE_LABEL: Record<Sm64Runner['phase'], string> = {
@@ -64,29 +74,33 @@ export function Sm64Panel({ production, now, offset }: FormatPanelProps) {
         <span className="muted small">Eventtag {s.day}</span>
         {s.simulationSpeed && <span className="pill warn">Simulation × {s.simulationSpeed}</span>}
       </div>
-      <div className="sm64-grid">
-        <table className="data">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Runner</th>
-              <th>{SCORING_LABEL[s.scoring]}</th>
-              <th title="Beendete Runs">Runs</th>
-              <th title="Gesammelte Sterne">★</th>
-            </tr>
-          </thead>
-          <tbody>
-            {s.leaderboard.map((row) => (
-              <tr key={row.feedId}>
-                <td>{row.rank}</td>
-                <td>{row.name}</td>
-                <td className="num">{row.value}</td>
-                <td className="num">{row.finishedRuns}</td>
-                <td className="num">{row.totalStars}</td>
+      <div className={`sm64-grid ${s.scoring === 'score' ? 'stacked' : ''}`}>
+        {s.scoring === 'score' ? (
+          <ScoreTable rows={s.leaderboard} />
+        ) : (
+          <table className="data">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Runner</th>
+                <th>{SCORING_LABEL[s.scoring]}</th>
+                <th title="Beendete Runs">Runs</th>
+                <th title="Gesammelte Sterne">★</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {s.leaderboard.map((row) => (
+                <tr key={row.feedId}>
+                  <td>{row.rank}</td>
+                  <td>{row.name}</td>
+                  <td className="num">{row.value}</td>
+                  <td className="num">{row.finishedRuns}</td>
+                  <td className="num">{row.totalStars}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
         <table className="data runs">
           <thead>
             <tr>
@@ -118,7 +132,191 @@ export function Sm64Panel({ production, now, offset }: FormatPanelProps) {
         Run-Daten kommen automatisch vom Split-Relay der Runner (LiveSplit). Die Knöpfe sind die manuelle Notlösung,
         falls ein Relay ausfällt.
       </p>
+      <RunList state={s} />
     </div>
+  );
+}
+
+/** Wertung „Score“: Punkte mit allen Werten, die in die Berechnung eingehen. */
+function ScoreTable({ rows }: { rows: Sm64LeaderboardRow[] }) {
+  const missing = rows.filter((r) => r.score.targetMs === null).map((r) => r.name);
+  return (
+    <div>
+      <table className="data score-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Runner</th>
+            <th>Klasse</th>
+            <th title="Beste gewertete Zeit des Events">Event-PB</th>
+            <th title="Individuelle Zielzeit">Ziel</th>
+            <th title="Abweichung der Event-PB zur Zielzeit">Abw.</th>
+            <th title="Aktuelle Performance-Rate (25–150)">Rate</th>
+            <th title="Gewertete Runs">Runs</th>
+            <th title="Performance-Punkte (max. 7.000)">Perf.</th>
+            <th title="Grind-Punkte (max. 3.000)">Grind</th>
+            <th>Score</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const x = row.score;
+            return (
+              <tr key={row.feedId}>
+                <td>{row.rank}</td>
+                <td>{row.name}</td>
+                <td>{row.scoreClass ?? '–'}</td>
+                <td className="num">{formatDuration(x.bestMs, true)}</td>
+                <td className={`num ${x.targetMs === null ? 'bad-text' : ''}`}>
+                  {x.targetMs === null ? 'fehlt' : formatDuration(x.targetMs)}
+                </td>
+                <td className="num">{formatDeviation(x.deviationPct)}</td>
+                <td className="num">{x.rate === null ? '–' : Math.round(x.rate)}</td>
+                <td className="num">{x.finishes}</td>
+                <td className="num">{formatPoints(x.performancePoints)}</td>
+                <td className="num">{formatPoints(x.grindPoints)}</td>
+                <td className="num">
+                  <strong>{row.value}</strong>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {missing.length > 0 && (
+        <p className="small bad-text">
+          Ohne Zielzeit (keine Punkte): {missing.join(', ')} – in den Einstellungen beim Runner eintragen.
+        </p>
+      )}
+    </div>
+  );
+}
+
+const fmtAt = (at: number) =>
+  new Date(at).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** Gewertete Runs: nachtragen, korrigieren, löschen. Der Score wird danach aus der Historie neu berechnet. */
+function RunList({ state }: { state: Sm64State }) {
+  const runs = state.runs ?? [];
+  const [feedId, setFeedId] = useState(state.runners[0]?.feedId ?? '');
+  const [timeText, setTimeText] = useState('');
+  const addMs = parseDuration(timeText);
+  return (
+    <details className="sm64-runs">
+      <summary>
+        Gewertete Runs <span className="muted">({runs.length})</span>
+      </summary>
+      <form
+        className="row sm64-run-add"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (addMs === null || !feedId) return;
+          send('format.runs.add', { feedId, ms: addMs });
+          setTimeText('');
+        }}
+      >
+        <span className="small">Run nachtragen:</span>
+        <select value={feedId} onChange={(e) => setFeedId(e.target.value)} aria-label="Runner">
+          {state.runners.map((r) => (
+            <option key={r.feedId} value={r.feedId}>
+              {r.name}
+            </option>
+          ))}
+        </select>
+        <input
+          className="pb-input"
+          value={timeText}
+          onChange={(e) => setTimeText(e.target.value)}
+          placeholder="58:37"
+          aria-label="Run-Zeit"
+          aria-invalid={timeText.trim() !== '' && addMs === null}
+        />
+        <button className="mini" type="submit" disabled={addMs === null || !feedId}>
+          Hinzufügen
+        </button>
+        <span className="muted small">zählt mit jetzigem Zeitpunkt</span>
+      </form>
+      {runs.length === 0 ? (
+        <p className="muted small">Noch keine abgeschlossenen Runs.</p>
+      ) : (
+        <table className="data">
+          <thead>
+            <tr>
+              <th>Abschluss</th>
+              <th>Runner</th>
+              <th>Zeit</th>
+              <th>Quelle</th>
+              <th title="Performance-Rate beim Abschluss">Rate</th>
+              <th title="Performance-Punkte dieses Runs">Perf.</th>
+              <th title="Grind-Punkte dieses Runs">Grind</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {runs.map((run) => (
+              <RunRow key={run.id} run={run} />
+            ))}
+          </tbody>
+        </table>
+      )}
+    </details>
+  );
+}
+
+function RunRow({ run }: { run: Sm64RunView }) {
+  const [edit, setEdit] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <tr>
+      <td>{fmtAt(run.at)}</td>
+      <td>{run.name}</td>
+      <td className="num">
+        {edit === null ? (
+          <button className="link" title="Zeit korrigieren" onClick={() => setEdit(formatDuration(run.ms, true))}>
+            {formatDuration(run.ms, true)}
+          </button>
+        ) : (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const ms = parseDuration(edit);
+              // Unverändert abgeschickt: nichts tun (sonst gingen die Hundertstel verloren)
+              if (ms !== null && edit.trim() !== formatDuration(run.ms, true))
+                send('format.runs.update', { id: run.id, ms });
+              setEdit(null);
+            }}
+          >
+            <input
+              className="pb-input"
+              autoFocus
+              value={edit}
+              onChange={(e) => setEdit(e.target.value)}
+              onBlur={() => setEdit(null)}
+            />
+          </form>
+        )}
+      </td>
+      <td className="muted">{SOURCE_LABEL[run.source] ?? run.source}</td>
+      <td className="num">{run.points ? Math.round(run.points.rate) : '–'}</td>
+      <td className="num">{run.points ? formatPoints(run.points.performance) : '–'}</td>
+      <td className="num">{run.points ? formatPoints(run.points.grind) : '–'}</td>
+      <td className="controls">
+        {confirm ? (
+          <>
+            <button className="mini danger" onClick={() => send('format.runs.delete', { id: run.id })}>
+              Löschen
+            </button>
+            <button className="mini" onClick={() => setConfirm(false)}>
+              Abbrechen
+            </button>
+          </>
+        ) : (
+          <button className="mini" title="Run löschen" onClick={() => setConfirm(true)}>
+            ✕
+          </button>
+        )}
+      </td>
+    </tr>
   );
 }
 
@@ -244,6 +442,7 @@ export function sm64BoardData(production: ProductionState, now: number, offset: 
   const s = production.formatState as Sm64State | null;
   if (!s?.leaderboard?.length) return null;
   const runners = new Map(s.runners.map((r) => [r.feedId, r]));
+  if (s.scoring === 'score') return scoreBoardData(s, now, offset);
   const columns: BoardColumn[] = [
     { key: 'status', label: 'Status' },
     { key: 'split', label: 'Aktueller Split' },
@@ -303,6 +502,60 @@ export function sm64BoardData(production: ProductionState, now: number, offset: 
     valueLabel: SCORING_LABEL[s.scoring],
     columns,
     rows,
+    // Solo-Stats: Fortschritt und Zeit des laufenden Runs, dann die Event-Werte (fehlende Spalten fallen weg)
+    soloColumns: ['stars', 'time', 'delta', 'pb', 'best', 'runs', 'total'],
+    footer: s.eventBest ? `Event-Bestzeit · ${s.eventBest.name} · ${formatDuration(s.eventBest.ms, true)}` : undefined,
+  };
+}
+
+/** Score-Tabelle für Band, Vollbild-Grafik und Lower Third: Rang · Challenger · Klasse · Event-PB · Finishes · Punkte. */
+function scoreBoardData(s: Sm64State, now: number, offset: number): BoardData {
+  const runners = new Map(s.runners.map((r) => [r.feedId, r]));
+  const columns: BoardColumn[] = [
+    { key: 'class', label: 'Klasse' },
+    { key: 'best', label: 'Event-PB', numeric: true },
+    { key: 'runs', label: 'Finishes', numeric: true },
+    { key: 'perf', label: 'Performance', numeric: true },
+    { key: 'grind', label: 'Grind', numeric: true },
+  ];
+  const rows: BoardRow[] = s.leaderboard.map((row) => {
+    const r = runners.get(row.feedId);
+    const active = !!r && (r.phase === 'running' || r.phase === 'paused');
+    const time = r && active ? timerValue(runnerTimer(r), now, offset) : null;
+    const x = row.score;
+    const detail = active
+      ? `${progressLabel(r!.stars, r!.splitIndex, s.goalStars, s.splits.length)} · ${formatDuration(time)}`
+      : x.bestMs !== null
+        ? `PB ${formatDuration(x.bestMs, true)} · ${x.finishes} ${x.finishes === 1 ? 'Finish' : 'Finishes'}`
+        : r
+          ? PHASE_LABEL[r.phase]
+          : '';
+    return {
+      feedId: row.feedId,
+      rank: row.rank,
+      name: row.name,
+      value: row.value,
+      detail,
+      active,
+      cells: {
+        class: {
+          text: row.scoreClass ?? '–',
+          tone: row.scoreClass === 'PRO' ? 'accent' : row.scoreClass ? undefined : 'muted',
+        },
+        best: { text: formatDuration(x.bestMs, true), tone: x.bestMs === null ? 'muted' : undefined },
+        runs: { text: String(x.finishes) },
+        perf: { text: formatPoints(x.performancePoints), tone: 'muted' },
+        grind: { text: formatPoints(x.grindPoints), tone: 'muted' },
+      },
+    };
+  });
+  return {
+    title: 'Tabelle',
+    badge: s.category?.label,
+    valueLabel: 'Punkte',
+    columns,
+    rows,
+    soloColumns: ['class', 'best', 'runs', 'perf', 'grind'],
     footer: s.eventBest ? `Event-Bestzeit · ${s.eventBest.name} · ${formatDuration(s.eventBest.ms, true)}` : undefined,
   };
 }

@@ -11,6 +11,7 @@ import { FEED_ID_PATTERN } from '../../shared/settings';
 import type { AppConfig, FeedConfig, ProductionConfig } from './config';
 import { DATA_DIR, writeJsonFile } from './config';
 import { SM64_CATEGORIES, categoryOf } from '../../shared/sm64Categories';
+import { SM64_CLASSES } from '../../shared/sm64Score';
 import { ActionError } from '../formats/types';
 import { DEFAULT_GAME_DB, DEFAULT_MIC_DB } from '../../shared/mics';
 
@@ -145,7 +146,17 @@ export function productionSettingsView(c: ProductionConfig): ProductionSettings 
   };
 }
 
-const ALLOWED_META = new Set(['twitch', 'discord', 'platform', 'notes', 'pbMs', 'country', 'pbByCategory']);
+const ALLOWED_META = new Set([
+  'twitch',
+  'discord',
+  'platform',
+  'notes',
+  'pbMs',
+  'targetMs',
+  'scoreClass',
+  'country',
+  'pbByCategory',
+]);
 
 function cleanFeed(raw: FeedSettings, index: number): FeedConfig {
   const id = trimStr(raw?.id, 32).toLowerCase();
@@ -185,8 +196,10 @@ function cleanFeed(raw: FeedSettings, index: number): FeedConfig {
   const meta: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(raw.meta ?? {})) {
     if (!ALLOWED_META.has(k)) continue;
-    if (k === 'pbMs') {
-      if (typeof v === 'number' && Number.isFinite(v) && v > 0) meta.pbMs = Math.round(v);
+    if (k === 'pbMs' || k === 'targetMs') {
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) meta[k] = Math.round(v);
+    } else if (k === 'scoreClass') {
+      if (typeof v === 'string' && (SM64_CLASSES as string[]).includes(v)) meta.scoreClass = v;
     } else if (k === 'pbByCategory') {
       // PBs je SM64-Kategorie ({ '70': ms, '16': ms … })
       const byCat: Record<string, number> = {};
@@ -275,7 +288,8 @@ export function mergeProductionSettings(original: ProductionConfig, s: Productio
     delete next.commentary;
   }
   if (s.scoring !== undefined) {
-    if (!['bestTime', 'finishedRuns', 'totalStars'].includes(s.scoring)) throw new ActionError('Unbekannte Wertung');
+    if (!['bestTime', 'finishedRuns', 'totalStars', 'score'].includes(s.scoring))
+      throw new ActionError('Unbekannte Wertung');
     next.formatConfig = { ...(next.formatConfig ?? original.formatConfig ?? {}), scoring: s.scoring };
   }
   if (s.category !== undefined && original.format === 'sm64-marathon') {

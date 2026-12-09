@@ -2302,6 +2302,38 @@ legend + * {
   align-items: start;
 }
 
+/* Wertung „Score“: breite Tabelle über die volle Breite, Run-Tabelle darunter */
+.sm64-grid.stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.score-table th[title] {
+  cursor: help;
+}
+
+.sm64-runs {
+  margin-top: 16px;
+}
+
+.sm64-runs > summary {
+  cursor: pointer;
+  font: var(--md-sys-typescale-title-small);
+  padding: 8px 0;
+}
+
+.sm64-run-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 8px 0 12px;
+}
+
+.sm64-run-add .pb-input {
+  width: 110px;
+  flex: none;
+}
+
 table.data {
   width: 100%;
   border-collapse: collapse;

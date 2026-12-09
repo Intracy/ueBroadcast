@@ -6,8 +6,9 @@ import { scoreRunner } from './radar';
 import { Sm64Simulator } from './simulator';
 import { validateSplits } from './splits';
 import { categoryOf, sm64Category } from '../../../shared/sm64Categories';
+import { SM64_CLASSES, type Sm64Class } from '../../../shared/sm64Score';
 
-const SCORINGS: Sm64Scoring[] = ['bestTime', 'finishedRuns', 'totalStars'];
+const SCORINGS: Sm64Scoring[] = ['bestTime', 'finishedRuns', 'totalStars', 'score'];
 const PHASES = new Set(['NotRunning', 'Running', 'Paused', 'Ended']);
 
 function parseSnapshot(data: unknown): RunSnapshot {
@@ -52,12 +53,19 @@ export const sm64Format: FormatDefinition = {
     const scoring = SCORINGS.includes(fc.scoring as Sm64Scoring) ? (fc.scoring as Sm64Scoring) : 'bestTime';
     const runners = config.feeds.map((f, i) => {
       const pb = f.meta?.pbMs;
+      const pbMs = typeof pb === 'number' ? pb : ctx.simulation ? demoPb(i, category.demoPbMin) : null;
+      const target = f.meta?.targetMs;
+      const cls = f.meta?.scoreClass;
       return {
         feedId: f.id,
         name: typeof f.meta?.runner === 'string' ? (f.meta.runner as string) : f.label,
-        pbMs: typeof pb === 'number' ? pb : ctx.simulation ? demoPb(i, category.demoPbMin) : null,
+        pbMs,
+        // Simulation ohne Zielzeit: PB als Zielzeit, damit der Score etwas zeigt
+        targetMs: typeof target === 'number' && target > 0 ? target : ctx.simulation ? pbMs : null,
+        scoreClass: SM64_CLASSES.includes(cls as Sm64Class) ? (cls as Sm64Class) : null,
       };
     });
+    if (ctx.simulation) assignDemoClasses(runners);
     const engine = new Sm64Engine({ category: category.id, goalStars, splits, scoring, runners }, ctx);
 
     let simulator: Sm64Simulator | null = null;
@@ -74,6 +82,8 @@ export const sm64Format: FormatDefinition = {
 
     return {
       start() {
+        // Simulation ohne bisherige Runs: Vorgeschichte anlegen, damit Score und Tabelle sofort Werte zeigen
+        if (simulator && engine.runs.length === 0) engine.seedRuns(demoHistory(runners, ctx.now()));
         if (simulator) {
           simulator.warmStart();
           simulator.start();
@@ -83,14 +93,16 @@ export const sm64Format: FormatDefinition = {
         simulator?.stop();
       },
       getState(): Sm64State {
+        const score = engine.score();
         return {
           scoring: engine.scoring,
           category: { id: category.id, label: category.label },
           goalStars,
           splits,
           runners: engine.runners,
-          leaderboard: engine.leaderboard(),
+          leaderboard: engine.leaderboard(score),
           eventBest: engine.eventBest,
+          runs: engine.runViews(score),
           day: engine.day,
           simulationSpeed: simulator ? ctx.simulationSpeed : null,
         };
@@ -122,6 +134,25 @@ export const sm64Format: FormatDefinition = {
             ctx.log('sm64', `PB von ${r.name} gesetzt`);
             return;
           }
+          case 'runs.add': {
+            if (typeof p.feedId !== 'string') throw new ActionError('Parameter "feedId" fehlt');
+            engine.addRun(p.feedId, Number(p.ms), typeof p.at === 'number' ? p.at : undefined);
+            return;
+          }
+          case 'runs.update': {
+            if (typeof p.id !== 'string') throw new ActionError('Parameter "id" fehlt');
+            engine.updateRun(p.id, {
+              ms: typeof p.ms === 'number' ? p.ms : undefined,
+              feedId: typeof p.feedId === 'string' ? p.feedId : undefined,
+              at: typeof p.at === 'number' ? p.at : undefined,
+            });
+            return;
+          }
+          case 'runs.delete': {
+            if (typeof p.id !== 'string') throw new ActionError('Parameter "id" fehlt');
+            engine.deleteRun(p.id);
+            return;
+          }
           case 'stats.reset':
             engine.resetStats();
             ctx.log('sm64', 'Event-Statistik zurückgesetzt (Läufe, Resets, Sterne, Bestzeiten)');
@@ -138,3 +169,41 @@ export const sm64Format: FormatDefinition = {
     };
   },
 };
+
+type DemoRunner = { feedId: string; pbMs: number | null; scoreClass: Sm64Class | null };
+
+/** Simulation: Runner ohne Klasse nach PB einteilen – schnellstes Drittel PRO, dann CHALLENGER, dann ROOKIE. */
+export function assignDemoClasses(runners: DemoRunner[]): void {
+  const open = runners.filter((r) => r.scoreClass === null);
+  const sorted = [...open].sort((a, b) => (a.pbMs ?? Infinity) - (b.pbMs ?? Infinity));
+  sorted.forEach((r, i) => {
+    const third = (i * 3) / Math.max(1, sorted.length);
+    r.scoreClass = third < 1 ? 'PRO' : third < 2 ? 'CHALLENGER' : 'ROOKIE';
+  });
+}
+
+/**
+ * Simulation: 2–4 abgeschlossene Runs je Runner in den Stunden vor `now`, Zeiten rund um die PB
+ * (−5 % bis +10 %). Runner ohne PB bekommen keine Vorgeschichte.
+ */
+export function demoHistory(
+  runners: Array<{ feedId: string; pbMs: number | null }>,
+  now: number,
+  random: () => number = Math.random,
+): Array<{ feedId: string; ms: number; at: number }> {
+  const out: Array<{ feedId: string; ms: number; at: number }> = [];
+  runners.forEach((r, i) => {
+    if (!r.pbMs) return;
+    const count = 2 + (i % 3);
+    // Rückwärts von „jetzt“: Run, kurze Pause, Run …
+    let at = now - (5 + random() * 20) * 60_000;
+    const runs: Array<{ feedId: string; ms: number; at: number }> = [];
+    for (let k = 0; k < count; k++) {
+      const ms = Math.round(r.pbMs * (0.95 + random() * 0.15));
+      runs.push({ feedId: r.feedId, ms, at });
+      at -= ms + (3 + random() * 12) * 60_000;
+    }
+    out.push(...runs.reverse());
+  });
+  return out;
+}

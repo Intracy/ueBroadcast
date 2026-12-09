@@ -13,10 +13,11 @@ import { CamVideo, useCommentaryCam } from './CommentaryCam';
 import { DeltaText, TimerText } from './bits';
 import { LiveFeed, canShowLive, OfflineImage, feedOffline } from './LiveFrame';
 import type { BoardData } from '../formats/board';
-import { BoardFull, BoardLower, BoardStrip } from '../overlay/Boards';
+import { BoardFull, BoardLower, BoardStrip, SoloStatsLower } from '../overlay/Boards';
+import { LOWER_BOARD_EXIT_MS, fullBoardExitMs, usePresence } from '../overlay/presence';
 import { Backdrop } from '../overlay/EventBackdrop';
 import { Avatar } from './Avatar';
-import { backdropSpots, coveredAreas } from '../overlay/backdrop';
+import { backdropSpots, coveredAreas, soloFeedId } from '../overlay/backdrop';
 
 interface Props {
   kind: 'preview' | 'program';
@@ -76,16 +77,28 @@ export function Monitor({
   const hostInSlot = !!commentary && Object.values(comp.slots).includes(HOST_FEED_ID);
   const cam = useCommentaryCam(!!box || hostInSlot);
   // Tabellen-Grafiken: Band unter den Feeds, Lower Third im Kommentar-Vollbild, Vollbild (nur Programm)
+  const fullBoard = kind === 'program' && !!board && !!graphics?.boardFull;
+  // Solo-Stats in der Einzelansicht (Vorrang vor der Mini-Tabelle, gleicher Platz)
+  const soloId = !!board && !fullBoard && graphics?.soloStats ? soloFeedId(layout, comp) : null;
   const band =
-    board && graphics?.boardStrip && !graphics.miniBoard && host.mode !== 'full' && !graphics.lowerThird.visible
+    board &&
+    graphics?.boardStrip &&
+    !graphics.miniBoard &&
+    !soloId &&
+    host.mode !== 'full' &&
+    !graphics.lowerThird.visible
       ? boardBand(layout, tickerOn)
       : null;
-  const fullBoard = kind === 'program' && !!board && !!graphics?.boardFull;
   const lowerBoard =
     !!board &&
     !fullBoard &&
+    !soloId &&
     ((!!graphics?.hostBoard && host.mode === 'full' && !!box) ||
       (!!graphics?.miniBoard && (host.mode === 'full' || (layout?.slots.length ?? 0) > 0)));
+  // Wie in OBS: nach dem Ausblenden noch kurz zeigen (Herausanimieren)
+  const fullP = usePresence(fullBoard ? 'on' : null, fullBoardExitMs(board?.rows.length ?? 8));
+  const lowerP = usePresence(lowerBoard ? 'on' : null, LOWER_BOARD_EXIT_MS);
+  const soloP = usePresence(soloId, LOWER_BOARD_EXIT_MS);
   // Live-Bild-Schalter auch in der Simulation, sobald Runner Links hinterlegt haben
   const hasLinks = [...feeds.values()].some((f) => !!f.previewUrl);
   const onAir = new Set(Object.values(comp.slots).filter((f): f is string => !!f));
@@ -205,11 +218,24 @@ export function Monitor({
             </span>
           </div>
         )}
-        {board && (band || lowerBoard || fullBoard) && (
+        {board && (band || lowerP.value || fullP.value || soloP.value) && (
           <OverlayStage>
             {band && <BoardStrip data={board} rect={band} onAir={onAir} branding={branding} />}
-            {lowerBoard && <BoardLower data={board} onAir={onAir} tickerOn={tickerOn} branding={branding} />}
-            {fullBoard && <BoardFull data={board} eventName={eventName} onAir={onAir} branding={branding} />}
+            {lowerP.value && (
+              <BoardLower data={board} onAir={onAir} tickerOn={tickerOn} branding={branding} leaving={lowerP.leaving} />
+            )}
+            {soloP.value && (
+              <SoloStatsLower
+                data={board}
+                feedId={soloP.value}
+                tickerOn={tickerOn}
+                branding={branding}
+                leaving={soloP.leaving}
+              />
+            )}
+            {fullP.value && (
+              <BoardFull data={board} eventName={eventName} onAir={onAir} branding={branding} leaving={fullP.leaving} />
+            )}
           </OverlayStage>
         )}
       </div>

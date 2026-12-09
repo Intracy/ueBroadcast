@@ -126,6 +126,8 @@ export interface GraphicsState {
   hostBoard: boolean;
   /** Mini-Tabelle (die besten fünf) als Lower Third über jeder Szene */
   miniBoard: boolean;
+  /** Solo-Stats: Tabellenzeile des Runners als Lower Third, solange nur er im Bild ist (Einzelansicht) */
+  soloStats: boolean;
   ticker: boolean;
   lowerThird: LowerThird;
 }

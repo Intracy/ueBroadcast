@@ -1,11 +1,14 @@
 import type {
   RunSnapshot,
   Sm64LeaderboardRow,
+  Sm64Run,
+  Sm64RunView,
   Sm64Runner,
   Sm64Scoring,
   Sm64Split,
   Sm64State,
 } from '../../../shared/sm64';
+import { computeScores, formatPoints, type ScoreResult, type Sm64Class } from '../../../shared/sm64Score';
 import { formatDelta, formatDuration } from '../../../shared/format';
 import type { FormatContext } from '../types';
 import { ActionError } from '../types';
@@ -18,7 +21,13 @@ export interface EngineOptions {
   goalStars: number;
   splits: Sm64Split[];
   scoring: Sm64Scoring;
-  runners: Array<{ feedId: string; name: string; pbMs: number | null }>;
+  runners: Array<{
+    feedId: string;
+    name: string;
+    pbMs: number | null;
+    targetMs?: number | null;
+    scoreClass?: Sm64Class | null;
+  }>;
 }
 
 interface RunFlags {
@@ -43,6 +52,9 @@ export class Sm64Engine {
   runners: Sm64Runner[];
   eventBest: Sm64State['eventBest'] = null;
   day: string;
+  /** Alle gewerteten (abgeschlossenen) Runs in Meldungs-Reihenfolge */
+  runs: Sm64Run[] = [];
+  private runSeq = 0;
   private flags = new Map<string, RunFlags>();
 
   constructor(
@@ -67,6 +79,8 @@ export class Sm64Engine {
       rate: 1,
       deltaMs: null,
       pbMs: r.pbMs,
+      targetMs: r.targetMs ?? null,
+      scoreClass: r.scoreClass ?? null,
       bestEventMs: null,
       bestTodayMs: null,
       finishedRuns: 0,
@@ -82,6 +96,8 @@ export class Sm64Engine {
 
   /** Event-Statistik auf null: Läufe, Resets, Sterne gesamt, Bestzeiten. PBs und laufende Runs bleiben. */
   resetStats(): void {
+    this.runs = [];
+    this.eventBest = null;
     for (const r of this.runners) {
       r.bestEventMs = null;
       r.bestTodayMs = null;
@@ -243,6 +259,7 @@ export class Sm64Engine {
     r.finishedToday += 1;
     r.lastFinishMs = ms;
     r.lastFinishAt = now;
+    this.runs.push(this.newRun(r.feedId, ms, now, r.source ?? 'manual'));
     if (r.pbMs !== null) r.deltaMs = ms - r.pbMs;
     const time = formatDuration(ms, true);
     this.ctx.log('run', `${r.name} im Ziel: ${time}`);
@@ -313,9 +330,135 @@ export class Sm64Engine {
     return r.totalStars + (r.phase === 'running' || r.phase === 'paused' ? r.stars : 0);
   }
 
-  leaderboard(): Sm64LeaderboardRow[] {
+  // ------------------------------------------------------------ Run-Historie (Score)
+
+  private newRun(feedId: string, ms: number, at: number, source: string): Sm64Run {
+    this.runSeq += 1;
+    return {
+      id: `${feedId}-${at.toString(36)}-${this.runSeq}`,
+      feedId,
+      ms: Math.round(ms),
+      at,
+      day: localDay(at),
+      source,
+    };
+  }
+
+  /** Score V3 aus der Run-Historie (chronologisch, ohne rückwirkende Aufwertung). */
+  score(): ScoreResult {
+    return computeScores(
+      this.runners.map((r) => ({ feedId: r.feedId, targetMs: r.targetMs })),
+      this.runs,
+    );
+  }
+
+  /** Runs für die Regie, neueste zuerst, mit den Punkten zum Zeitpunkt des Abschlusses. */
+  runViews(score = this.score()): Sm64RunView[] {
+    const points = new Map(score.runs.map((p) => [p.id, p]));
+    const names = new Map(this.runners.map((r) => [r.feedId, r.name]));
+    return [...this.runs]
+      .sort((a, b) => b.at - a.at)
+      .map((run) => {
+        const p = points.get(run.id);
+        return {
+          ...run,
+          name: names.get(run.feedId) ?? run.feedId,
+          points: p ? { performance: p.performancePoints, grind: p.grindPoints, rate: p.rate, bestMs: p.bestMs } : null,
+        };
+      });
+  }
+
+  /** Regie: abgeschlossenen Run nachtragen. */
+  addRun(feedId: string, ms: number, at?: number): Sm64Run {
+    const r = this.runner(feedId);
+    checkRunMs(ms);
+    const when = at ?? this.ctx.now();
+    if (!Number.isFinite(when) || when <= 0) throw new ActionError('Ungültiger Abschlusszeitpunkt');
+    const run = this.newRun(feedId, ms, when, 'admin');
+    this.runs.push(run);
+    this.afterRunsChanged([r.feedId], { [r.feedId]: 1 });
+    this.ctx.log('sm64', `Run nachgetragen: ${r.name} ${formatDuration(run.ms, true)}`);
+    return run;
+  }
+
+  /** Simulation: abgeschlossene Runs als Vorgeschichte eintragen (ohne einzelne Logbuch-Einträge). */
+  seedRuns(runs: Array<{ feedId: string; ms: number; at: number }>, source = 'simulation'): void {
+    const delta: Record<string, number> = {};
+    for (const x of [...runs].sort((a, b) => a.at - b.at)) {
+      this.runner(x.feedId);
+      checkRunMs(x.ms);
+      this.runs.push(this.newRun(x.feedId, x.ms, x.at, source));
+      delta[x.feedId] = (delta[x.feedId] ?? 0) + 1;
+    }
+    if (!runs.length) return;
+    this.afterRunsChanged(Object.keys(delta), delta);
+    this.ctx.log('sm64', `Simulation: ${runs.length} abgeschlossene Runs als Vorgeschichte angelegt`);
+  }
+
+  /** Regie: Run korrigieren (Zeit, Runner oder Abschlusszeitpunkt). */
+  updateRun(id: string, patch: { ms?: number; feedId?: string; at?: number }): void {
+    const run = this.runs.find((x) => x.id === id);
+    if (!run) throw new ActionError('Run nicht gefunden');
+    const before = run.feedId;
+    if (patch.ms !== undefined) {
+      checkRunMs(patch.ms);
+      run.ms = Math.round(patch.ms);
+    }
+    if (patch.feedId !== undefined) run.feedId = this.runner(patch.feedId).feedId;
+    if (patch.at !== undefined) {
+      if (!Number.isFinite(patch.at) || patch.at <= 0) throw new ActionError('Ungültiger Abschlusszeitpunkt');
+      run.at = patch.at;
+      run.day = localDay(patch.at);
+    }
+    const delta: Record<string, number> = {};
+    if (before !== run.feedId) {
+      delta[before] = -1;
+      delta[run.feedId] = 1;
+    }
+    this.afterRunsChanged([before, run.feedId], delta);
+    this.ctx.log('sm64', `Run korrigiert: ${this.runner(run.feedId).name} ${formatDuration(run.ms, true)}`);
+  }
+
+  /** Regie: Run löschen (zählt dann weder für Bestzeit noch für Punkte). */
+  deleteRun(id: string): void {
+    const run = this.runs.find((x) => x.id === id);
+    if (!run) throw new ActionError('Run nicht gefunden');
+    this.runs = this.runs.filter((x) => x !== run);
+    this.afterRunsChanged([run.feedId], { [run.feedId]: -1 });
+    this.ctx.log('sm64', `Run gelöscht: ${this.runner(run.feedId).name} ${formatDuration(run.ms, true)}`);
+  }
+
+  /** Nach einer Korrektur: Bestzeiten aus der Historie neu bestimmen, Zähler um die Differenz anpassen. */
+  private afterRunsChanged(feedIds: string[], finishDelta: Record<string, number>): void {
+    for (const feedId of new Set(feedIds)) {
+      const r = this.runner(feedId);
+      const own = this.runs.filter((x) => x.feedId === feedId);
+      const d = finishDelta[feedId] ?? 0;
+      r.finishedRuns = Math.max(0, r.finishedRuns + d);
+      r.totalStars = Math.max(0, r.totalStars + d * this.goalStars);
+      const today = own.filter((x) => x.day === this.day);
+      r.finishedToday = today.length;
+      r.bestEventMs = own.length ? Math.min(...own.map((x) => x.ms)) : null;
+      r.bestTodayMs = today.length ? Math.min(...today.map((x) => x.ms)) : null;
+      const last = own.reduce<Sm64Run | null>((acc, x) => (!acc || x.at >= acc.at ? x : acc), null);
+      r.lastFinishMs = last?.ms ?? null;
+      r.lastFinishAt = last?.at ?? null;
+    }
+    const best = this.runs.reduce<Sm64Run | null>((acc, x) => (!acc || x.ms < acc.ms ? x : acc), null);
+    this.eventBest = best
+      ? { feedId: best.feedId, name: this.runner(best.feedId).name, ms: best.ms, at: best.at }
+      : null;
+  }
+
+  leaderboard(score = this.score()): Sm64LeaderboardRow[] {
     const rows = this.runners.map((r) => ({ r }));
     const col = Sm64Engine.collected;
+    const scores = new Map(score.runners.map((x) => [x.feedId, x]));
+    // Wertbar: Zielzeit vorhanden und mindestens ein gewerteter Run
+    const scored = (r: Sm64Runner) => {
+      const x = scores.get(r.feedId);
+      return x && x.targetMs !== null && x.finishes > 0 ? x.total : null;
+    };
     // Ohne Zeit hinten einsortieren (Infinity − Infinity wäre NaN)
     const byTime = (a: Sm64Runner, b: Sm64Runner) => {
       if (a.bestEventMs === null || b.bestEventMs === null) {
@@ -327,6 +470,13 @@ export class Sm64Engine {
       bestTime: (a, b) => byTime(a, b) || col(b) - col(a),
       finishedRuns: (a, b) => b.finishedRuns - a.finishedRuns || byTime(a, b) || col(b) - col(a),
       totalStars: (a, b) => col(b) - col(a) || b.finishedRuns - a.finishedRuns,
+      score: (a, b) => {
+        const sa = scored(a);
+        const sb = scored(b);
+        if (sa === null || sb === null)
+          return (sa === null ? 1 : 0) - (sb === null ? 1 : 0) || byTime(a, b) || col(b) - col(a);
+        return sb - sa || byTime(a, b);
+      },
     };
     rows.sort((a, b) => cmp[this.scoring](a.r, b.r));
     return rows.map(({ r }, i) => ({
@@ -341,10 +491,16 @@ export class Sm64Engine {
             : '–'
           : this.scoring === 'finishedRuns'
             ? `${r.finishedRuns} Runs`
-            : `${col(r)} ★`,
+            : this.scoring === 'score'
+              ? scored(r) !== null
+                ? formatPoints(scored(r)!)
+                : '–'
+              : `${col(r)} ★`,
       bestEventMs: r.bestEventMs,
       finishedRuns: r.finishedRuns,
       totalStars: col(r),
+      score: scores.get(r.feedId)!,
+      scoreClass: r.scoreClass,
     }));
   }
 
@@ -355,6 +511,7 @@ export class Sm64Engine {
       eventBest: this.eventBest,
       day: this.day,
       scoring: this.scoring,
+      runs: this.runs,
     };
   }
 
@@ -365,6 +522,7 @@ export class Sm64Engine {
       day?: string;
       scoring?: Sm64Scoring;
       category?: string;
+      runs?: Sm64Run[];
     };
     // Andere Kategorie (Zeiten, PBs und Sterne passen nicht): mit leerer Tabelle starten
     if ((d?.category ?? '70') !== this.category) {
@@ -387,9 +545,30 @@ export class Sm64Engine {
         });
       }
     }
+    if (Array.isArray(d?.runs)) {
+      const known = new Set(this.runners.map((r) => r.feedId));
+      this.runs = d.runs
+        .filter(
+          (x) =>
+            x &&
+            typeof x.id === 'string' &&
+            known.has(x.feedId) &&
+            typeof x.ms === 'number' &&
+            x.ms > 0 &&
+            typeof x.at === 'number',
+        )
+        .map((x) => ({ ...x, day: typeof x.day === 'string' ? x.day : localDay(x.at), source: x.source ?? 'relay' }));
+      this.runSeq = this.runs.length;
+    }
     if (d?.eventBest) this.eventBest = d.eventBest;
     if (typeof d?.day === 'string') this.day = d.day;
     if (d?.scoring) this.scoring = d.scoring;
     this.rollDay(this.ctx.now());
   }
+}
+
+function checkRunMs(ms: unknown): asserts ms is number {
+  // Plausibel: 1 Sekunde bis 24 Stunden
+  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 1000 || ms > 86_400_000)
+    throw new ActionError('Ungültige Run-Zeit');
 }

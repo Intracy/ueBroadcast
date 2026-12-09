@@ -4,9 +4,10 @@ import { formatDelta, timerValue, formatDuration } from '../../../shared/format'
 import { useNow, useStore } from '../api';
 import { formatUi } from '../formats';
 import { HOST_FEED_ID, TICKER_RESERVE, boardBand, hostOf, hostRect } from '../../../shared/host';
-import { BoardFull, BoardLower, BoardStrip } from './Boards';
+import { BoardFull, BoardLower, BoardStrip, SoloStatsLower } from './Boards';
 import { Backdrop, CrtLogo } from './EventBackdrop';
-import { backdropSpots, coveredAreas, miniBoardRect } from './backdrop';
+import { backdropSpots, coveredAreas, miniBoardRect, soloFeedId } from './backdrop';
+import { LOWER_BOARD_EXIT_MS, fullBoardExitMs, usePresence } from './presence';
 import { withAvatars } from '../formats/board';
 import { Avatar } from '../components/Avatar';
 
@@ -114,11 +115,18 @@ function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: num
   const tickerItems = g.ticker && !boardFull && !pauseVideo ? tickerCandidates(prod) : [];
   // Tabellen-Band im freien Platz unter den Feeds; die Bauchbinde hat Vorrang
   const band = !pause && !fullHost && g.boardStrip && board ? boardBand(layout, g.ticker) : null;
+  // Solo-Stats: nur in der Einzelansicht; haben dort Vorrang vor der Mini-Tabelle (gleicher Platz)
+  const soloId = !!board && !boardFull && g.soloStats ? soloFeedId(layout, prod.program) : null;
   // Mini-Tabelle: im Kommentar-Vollbild (Schalter dort) oder über jeder Szene
-  const hostBoard = !!board && !boardFull && ((fullHost && g.hostBoard) || (!pause && g.miniBoard));
-  const showBand = !!band && !g.lowerThird.visible && !hostBoard;
+  const hostBoard = !!board && !boardFull && !soloId && ((fullHost && g.hostBoard) || (!pause && g.miniBoard));
+  const lowerBoard = hostBoard || !!soloId;
+  // Nach dem Ausblenden noch kurz zeigen, damit die Grafiken herausanimieren
+  const fullP = usePresence(boardFull ? 'on' : null, fullBoardExitMs(board?.rows.length ?? 8));
+  const hostP = usePresence(hostBoard ? 'on' : null, LOWER_BOARD_EXIT_MS);
+  const soloP = usePresence(soloId, LOWER_BOARD_EXIT_MS);
+  const showBand = !!band && !g.lowerThird.visible && !lowerBoard;
   // Namensschilder unten nicht unter Ticker oder Mini-Tabelle schieben
-  const bottomEdge = hostBoard
+  const bottomEdge = lowerBoard
     ? miniBoardRect(tickerItems.length > 0).y - 8 / 1080
     : tickerItems.length > 0
       ? 1 - 72 / 1080
@@ -203,6 +211,8 @@ function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: num
               </div>
             );
           }
+          // Solo-Stats zeigen Name und Werte schon – kein zweites Namensschild
+          if (feedId === soloId) return null;
           const feed = feeds.get(feedId);
           const ins = insights.get(feedId);
           const t = timerValue(ins?.timer ?? null, now, offset);
@@ -252,8 +262,23 @@ function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: num
       )}
       {showBand && board && <BoardStrip data={board} rect={band!} onAir={onAir} branding={prod.branding} />}
 
-      {hostBoard && board && (
-        <BoardLower data={board} onAir={onAir} tickerOn={tickerItems.length > 0} branding={prod.branding} />
+      {hostP.value && board && (
+        <BoardLower
+          data={board}
+          onAir={onAir}
+          tickerOn={tickerItems.length > 0}
+          branding={prod.branding}
+          leaving={hostP.leaving}
+        />
+      )}
+      {soloP.value && board && (
+        <SoloStatsLower
+          data={board}
+          feedId={soloP.value}
+          tickerOn={tickerItems.length > 0}
+          branding={prod.branding}
+          leaving={soloP.leaving}
+        />
       )}
 
       {fullHost && prod.commentary && !g.lowerThird.visible && (
@@ -263,9 +288,11 @@ function ProgramOverlay({ prod, now, offset }: { prod: ProductionState; now: num
         </div>
       )}
 
-      {boardFull && board && <BoardFull data={board} eventName={prod.name} onAir={onAir} branding={prod.branding} />}
+      {fullP.value && board && (
+        <BoardFull data={board} eventName={prod.name} onAir={onAir} branding={prod.branding} leaving={fullP.leaving} />
+      )}
 
-      <div className={`ov-lower ${g.lowerThird.visible ? 'show' : ''} ${hostBoard && !boardFull ? 'raised' : ''}`}>
+      <div className={`ov-lower ${g.lowerThird.visible ? 'show' : ''} ${lowerBoard && !boardFull ? 'raised' : ''}`}>
         <div className="ov-lower-title">{g.lowerThird.title}</div>
         {g.lowerThird.subtitle && <div className="ov-lower-sub">{g.lowerThird.subtitle}</div>}
       </div>

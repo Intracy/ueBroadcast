@@ -83,6 +83,7 @@ export class Production extends EventEmitter {
     boardFull: false,
     hostBoard: false,
     miniBoard: false,
+    soloStats: false,
     ticker: true,
     lowerThird: { visible: false, title: '', subtitle: '' },
   };
@@ -747,6 +748,9 @@ export class Production extends EventEmitter {
         }
         if (typeof patch.miniBoard === 'boolean' && patch.miniBoard !== this.graphics.miniBoard) {
           this.addLog('graphics', patch.miniBoard ? 'Mini-Tabelle eingeblendet' : 'Mini-Tabelle ausgeblendet');
+        }
+        if (typeof patch.soloStats === 'boolean' && patch.soloStats !== this.graphics.soloStats) {
+          this.addLog('graphics', patch.soloStats ? 'Solo-Stats eingeblendet' : 'Solo-Stats ausgeblendet');
         }
         this.graphics = {
           ...this.graphics,

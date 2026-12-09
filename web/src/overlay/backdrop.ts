@@ -1,6 +1,6 @@
 // Wo im Hintergrund eines Programmbilds Event-Logo und Veranstalter-Logo Platz haben.
 import type { Branding, CommentaryInfo, Composition, GraphicsState, LayoutDef } from '../../../shared/types';
-import { TICKER_RESERVE, boardBand, hostOf, hostRect, type Rect } from '../../../shared/host';
+import { HOST_FEED_ID, TICKER_RESERVE, boardBand, hostOf, hostRect, type Rect } from '../../../shared/host';
 import { logoSpot } from '../../../shared/logoSpot';
 
 export interface BackdropSpots {
@@ -38,7 +38,8 @@ export function coveredAreas(args: {
     if (box) areas.push(box);
   }
   if (tickerOn) areas.push({ x: 0, y: 1 - TICKER_RESERVE, w: 1, h: TICKER_RESERVE });
-  if (g?.miniBoard && hasBoard) areas.push(miniBoardRect(tickerOn));
+  const solo = !!g?.soloStats && hasBoard && soloFeedId(layout, comp) !== null;
+  if ((g?.miniBoard || solo) && hasBoard) areas.push(miniBoardRect(tickerOn));
   if (g?.lowerThird.visible) areas.push(px(72, 760, 860, 200));
   else if (g?.boardStrip && hasBoard && !g.miniBoard) {
     const band = boardBand(layout, tickerOn);
@@ -76,6 +77,16 @@ export function backdropSpots(
       })
     : null;
   return { logo, partner };
+}
+
+/**
+ * Einzelansicht: der eine Runner, der allein im Bild ist (Layout mit genau einem Slot, kein Kommentar-Vollbild).
+ * Sonst null – dann werden keine Solo-Stats gezeigt.
+ */
+export function soloFeedId(layout: LayoutDef | undefined, comp: Composition): string | null {
+  if (!layout || layout.slots.length !== 1 || hostOf(comp).mode === 'full') return null;
+  const feedId = comp.slots[layout.slots[0].id];
+  return feedId && feedId !== HOST_FEED_ID ? feedId : null;
 }
 
 /** Fläche der Mini-Tabelle (Lower Third, wie .ovb-lower in boards.css): 96 px Rand, 118 px hoch. */

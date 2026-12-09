@@ -11,6 +11,7 @@ import type {
 import { ingestAddresses, nextFeedId } from '../../../shared/settings';
 import { newStreamId, runnerPackage, streamIdOf, vdoLinks } from '../../../shared/vdoNinja';
 import { formatDuration, parseDuration } from '../../../shared/format';
+import { SM64_CLASSES } from '../../../shared/sm64Score';
 import { apiRequest, pushToast, send, useStore } from '../api';
 import { Avatar } from './Avatar';
 import { OFFLINE_IMAGES, OFFLINE_NONE, offlineImageFor } from '../../../shared/offlineImages';
@@ -39,6 +40,7 @@ const SCORING_LABEL: Record<string, string> = {
   bestTime: 'Beste Zeit des Events',
   finishedRuns: 'Meiste beendete Runs',
   totalStars: 'Meiste gesammelte Sterne',
+  score: 'Score (Performance + Grind)',
 };
 
 function appDraftFrom(s: SettingsResponse): AppDraft {
@@ -307,6 +309,9 @@ function FeedsTab({ draft, savedIds, update, state, isSm64, word, relay, relayCo
                     <small className="muted">
                       {f.id}
                       {isSm64 && typeof f.meta.pbMs === 'number' ? ` · PB ${formatDuration(f.meta.pbMs)}` : ''}
+                      {isSm64 && typeof f.meta.targetMs === 'number'
+                        ? ` · Ziel ${formatDuration(f.meta.targetMs)}`
+                        : ''}
                     </small>
                   </span>
                   {isNew ? (
@@ -403,6 +408,9 @@ function FeedForm({
   const [confirmRemove, setConfirmRemove] = useState(false);
   const liveAvatar = useStore().state?.production?.feeds.find((f) => f.id === feed.id)?.avatar ?? null;
   const [pbText, setPbText] = useState(typeof feed.meta.pbMs === 'number' ? formatDuration(feed.meta.pbMs) : '');
+  const [targetText, setTargetText] = useState(
+    typeof feed.meta.targetMs === 'number' ? formatDuration(feed.meta.targetMs) : '',
+  );
   const meta = (key: string) => (typeof feed.meta[key] === 'string' ? (feed.meta[key] as string) : '');
   const setMeta = (key: string, value: unknown) => {
     const next = { ...feed.meta };
@@ -411,6 +419,7 @@ function FeedForm({
     onChange({ meta: next });
   };
   const pbInvalid = pbText.trim() !== '' && parseDuration(pbText) === null;
+  const targetInvalid = targetText.trim() !== '' && parseDuration(targetText) === null;
   const idTaken = allIds.filter((x) => x === feed.id).length > 1;
   const fid = (name: string) => `feed-${name}`;
 
@@ -526,6 +535,45 @@ function FeedForm({
                 ) : (
                   <small className="muted">Grundlage für „PB-Pace“ im Highlight-Radar</small>
                 )}
+              </label>
+              <label className="field" htmlFor={fid('target')}>
+                <span>Zielzeit für den Score</span>
+                <input
+                  id={fid('target')}
+                  value={targetText}
+                  inputMode="numeric"
+                  placeholder="z. B. 55:00"
+                  aria-invalid={targetInvalid}
+                  onChange={(e) => {
+                    setTargetText(e.target.value);
+                    const ms = parseDuration(e.target.value);
+                    if (e.target.value.trim() === '') setMeta('targetMs', null);
+                    else if (ms !== null) setMeta('targetMs', ms);
+                  }}
+                />
+                {targetInvalid ? (
+                  <small className="bad-text">Format mm:ss oder h:mm:ss</small>
+                ) : (
+                  <small className="muted">
+                    Individuelles Ziel für dieses Event. Ohne Zielzeit bekommt der Runner im Score keine Punkte.
+                  </small>
+                )}
+              </label>
+              <label className="field" htmlFor={fid('class')}>
+                <span>Klasse</span>
+                <select
+                  id={fid('class')}
+                  value={meta('scoreClass')}
+                  onChange={(e) => setMeta('scoreClass', e.target.value)}
+                >
+                  <option value="">– keine –</option>
+                  {SM64_CLASSES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+                <small className="muted">Nur für die Anzeige, ohne Einfluss auf die Punkte</small>
               </label>
               <label className="field" htmlFor={fid('platform')}>
                 <span>Plattform</span>

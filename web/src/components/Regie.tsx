@@ -117,6 +117,10 @@ export function Regie({ state, production, offset }: Props) {
         send('graphics', { patch: { miniBoard: !production.graphics.miniBoard } });
         return;
       }
+      if (e.key.toLowerCase() === 'i' && hasBoard) {
+        send('graphics', { patch: { soloStats: !production.graphics.soloStats } });
+        return;
+      }
       const layout = production.layouts.find((l) => l.hotkey && l.hotkey.toLowerCase() === e.key.toLowerCase());
       if (layout) send('preview.layout', { layoutId: layout.id });
     };
@@ -205,6 +209,18 @@ export function Regie({ state, production, offset }: Props) {
                 <kbd>N</kbd>
               </button>
             )}
+            {hasBoard && (
+              <button
+                className={`btn small board-btn ${production.graphics.soloStats ? 'live' : ''}`}
+                onClick={() => send('graphics', { patch: { soloStats: !production.graphics.soloStats } })}
+                title="Stats des Runners als Lower Third, solange nur er im Bild ist (Einzelansicht) – Taste I"
+                aria-pressed={production.graphics.soloStats}
+              >
+                <Icon name="person" size={18} />
+                Solo-Stats
+                <kbd>I</kbd>
+              </button>
+            )}
             {production.autopilot && (
               <div className="chip status warn">
                 <Icon name="smart_toy" size={18} />
@@ -248,7 +264,7 @@ export function Regie({ state, production, offset }: Props) {
           ))}
           <span className="hint muted small">
             Slot wählen → Feed klicken (1–0) oder ziehen · Enter = Take · K/O = Kommentar · M = Marker · L = Tabelle · N
-            = Mini-Tabelle
+            = Mini-Tabelle · I = Solo-Stats
           </span>
         </div>
 

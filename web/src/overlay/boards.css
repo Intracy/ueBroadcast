@@ -233,6 +233,132 @@
   bottom: 96px;
 }
 
+/* Solo-Stats: ein Runner mit seinen Werten (Einzelansicht) */
+.ovb-solo .ovb-solo-id,
+.ovb-solo .ovb-solo-stat {
+  position: relative;
+  border-radius: 12px;
+  background: var(--ev-panel);
+  box-shadow:
+    0 8px 28px rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+  overflow: hidden;
+}
+
+.ovb-solo-id {
+  flex: 0 1 380px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 20px 8px 14px;
+}
+
+.ovb-solo-id::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  background: var(--ev-grad-vert);
+}
+
+.ovb-solo-who {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ovb-solo .ovb-name {
+  font-size: 30px;
+}
+
+.ovb-solo .ovb-detail {
+  font-size: 18px;
+}
+
+.ovb-solo-stats {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 8px;
+}
+
+/* Breite nach Inhalt: lange Werte (Klasse, h:mm:ss) bekommen mehr Platz als kurze */
+.ovb-solo-stats .ovb-solo-stat {
+  flex: 1 1 auto;
+}
+
+.ovb-solo-stat {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  text-align: center;
+}
+
+.ovb-solo-stat small {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ev-muted);
+  white-space: nowrap;
+}
+
+.ovb-solo-stat span {
+  font-size: 26px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.ovb-solo-stat.main {
+  flex: 0 0 auto;
+  min-width: 180px;
+  padding: 6px 20px;
+}
+
+.ovb-solo-stat.main::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: var(--ev-grad);
+}
+
+.ovb-solo-stat.main span {
+  font-size: 38px;
+  font-weight: 900;
+  color: var(--ev-gold);
+}
+
+.ovb-solo-stat .none,
+.ovb-solo-stat.muted span {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.ovb-solo-stat.good span {
+  color: var(--ev-good);
+}
+
+.ovb-solo-stat.bad span {
+  color: var(--ev-bad);
+}
+
+.ovb-solo-stat.accent span {
+  color: var(--ev-gold);
+}
+
 .ovb-label {
   position: relative;
   flex: 0 0 180px;
@@ -514,7 +640,8 @@
 
 .ovb-rule {
   height: 3px;
-  margin: 18px 0 10px;
+  /* Luft zwischen Logo und Tabelle */
+  margin: 32px 0 18px;
   background: var(--ev-rule);
 }
 
@@ -636,6 +763,10 @@
   height: 132px;
 }
 
+.ovb-full.dense .ovb-rule {
+  margin: 22px 0 12px;
+}
+
 .ovb-full-foot {
   margin-top: auto;
   padding-top: 14px;
@@ -654,6 +785,39 @@
 }
 
 /* ---------- Bewegung ---------- */
+
+/* Herausanimieren: umgekehrt zum Einblenden */
+.ovb-full.leaving {
+  animation: ovb-fade-out 0.4s ease var(--ovb-exit-delay, 300ms) both;
+}
+
+.ovb-full.leaving .ovb-table tbody tr {
+  animation: ovb-row-out 0.42s ease both;
+}
+
+.ovb-lower.leaving {
+  animation: ovb-sink 0.42s ease both;
+}
+
+@keyframes ovb-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ovb-row-out {
+  to {
+    opacity: 0;
+    transform: translateX(-30px);
+  }
+}
+
+@keyframes ovb-sink {
+  to {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
 
 @keyframes ovb-rise {
   from {

@@ -40,6 +40,8 @@ export interface BoardData {
   columns: BoardColumn[];
   rows: BoardRow[];
   footer?: string;
+  /** Spalten für die Solo-Stats (Einzelansicht), in dieser Reihenfolge; fehlt: die ersten sechs */
+  soloColumns?: string[];
 }
 
 /** Profilbilder der Feeds an die Zeilen hängen (das Format kennt sie nicht). */
