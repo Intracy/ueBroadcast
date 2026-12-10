@@ -80,8 +80,11 @@ function fakeObs() {
         list.splice(d.sceneItemIndex, 0, it);
         return {};
       }
-      case 'GetInputSettings':
-        return { inputSettings: inputs.get(d.inputName)!.settings };
+      case 'GetInputSettings': {
+        const i = inputs.get(d.inputName);
+        if (!i) throw new Error('keine Quelle');
+        return { inputKind: i.kind, inputSettings: i.settings };
+      }
       case 'SetInputSettings':
         Object.assign(inputs.get(d.inputName)!.settings, d.inputSettings);
         return {};
@@ -250,6 +253,29 @@ describe('OBS einrichten: robust und als Preset', () => {
     expect(notes.join(' ')).toContain('Zusatzquelle „Gibt es nicht“ nicht in OBS gefunden');
     expect(obs.status.setupDone).toBe(true);
     expect(fake.inputs.has('ueB Feed r2')).toBe(false);
+    await obs.stop?.();
+    fake.wss.close();
+  });
+
+  it('leert Quellen von Runnern ohne Link (offline statt altem Test-Video)', async () => {
+    const fake = fakeObs();
+    await new Promise((r) => fake.wss.once('listening', r));
+    const port = (fake.wss.address() as AddressInfo).port;
+    const obs = new ObsController(`ws://127.0.0.1:${port}`);
+    fake.addInput('Szene', 'ueB Feed r1', 'browser_source');
+    fake.inputs.get('ueB Feed r1')!.settings = { url: 'https://youtube.com/watch?v=test' };
+    fake.addInput('Szene', 'ueB Mikro r1', 'browser_source');
+    fake.inputs.get('ueB Mikro r1')!.settings = { url: 'https://vdo.ninja/?view=alt' };
+    obs.setSpec({
+      feeds: [{ id: 'r1', label: 'Ohne Link' }],
+      overlayUrl: 'http://x/overlay.html?view=program',
+      extraSources: [],
+    });
+    obs.start();
+    for (let i = 0; i < 50 && !obs.status.connected; i++) await new Promise((r) => setTimeout(r, 50));
+    await obs.setup();
+    expect(fake.inputs.get('ueB Feed r1')!.settings.url).toBe('about:blank');
+    expect(fake.inputs.get('ueB Mikro r1')!.settings.url).toBe('about:blank');
     await obs.stop?.();
     fake.wss.close();
   });

@@ -126,7 +126,8 @@ export class Production extends EventEmitter {
     this.feeds = config.feeds.map((f) => ({
       id: f.id,
       label: f.label,
-      status: this.simulation ? 'live' : 'unknown',
+      // Ohne Link gilt ein Runner als offline: Im Bild liegt sein Offline-Bild
+      status: this.simulation ? 'live' : f.source ? 'unknown' : 'offline',
       bitrateKbps: null,
       // Browser-Links (VDO.Ninja) taugen direkt als Vorschau, wenn keine eigene angegeben ist
       previewUrl: f.previewUrl || (f.source?.kind === 'browser' ? f.source.url : null),
@@ -413,7 +414,8 @@ export class Production extends EventEmitter {
     let changed = false;
     for (const feed of this.feeds) {
       const h = health.get(feed.id);
-      if (!h) continue;
+      // Ohne Link bleibt er offline, auch wenn in OBS noch eine alte Quelle läuft
+      if (!h || (feed.sourceKind === 'none' && !this.simulation)) continue;
       const status = h.live ? 'live' : 'offline';
       if (feed.status !== status) {
         const wasLive = feed.status === 'live';

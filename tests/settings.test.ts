@@ -140,7 +140,8 @@ describe('Simulationsschalter', () => {
     expect(app.getState().production!.simulation).toBe(true);
     await app.handleAction('simulation.set', { enabled: false });
     expect(app.getState().production!.simulation).toBe(false);
-    expect(app.getState().production!.feeds.every((f) => f.status === 'unknown')).toBe(true);
+    // Ohne Link offline, mit Link noch unbekannt
+    expect(app.getState().production!.feeds.map((f) => f.status)).toEqual(['offline', 'unknown']);
     expect(JSON.parse(readFileSync(join(dir, 'test.json'), 'utf8')).simulation).toEqual({ enabled: false, speed: 6 });
     await app.handleAction('simulation.set', { enabled: true });
     expect(app.getState().production!.simulation).toBe(true);

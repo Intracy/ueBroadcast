@@ -36,6 +36,8 @@ export interface ObsSetupSpec {
 type Req = { requestType: string; requestData?: Record<string, unknown> };
 
 type Tracks = Record<string, boolean>;
+/** Leere Seite für Browserquellen ohne Link: durchsichtig und stumm */
+const BLANK_URL = 'about:blank';
 const TRACK_KEYS = ['1', '2', '3', '4', '5', '6'];
 /** Keine Audiospur: Die Quelle ist in OBS weiter aktiv (mit Pegel), aber nicht in Stream oder Aufnahme. */
 const NO_TRACKS: Tracks = Object.fromEntries(TRACK_KEYS.map((k) => [k, false]));
@@ -290,6 +292,37 @@ export class ObsController extends EventEmitter {
   }
 
   /**
+   * Runner ohne Link: Quellen, die in OBS noch von früher stehen (z. B. ein Test-Video), leeren – sonst laufen
+   * Bild und Ton weiter. Eine leere Browserquelle ist durchsichtig, darunter liegt das Offline-Bild des Runners.
+   * Gibt die geleerten Quellen zurück.
+   */
+  private async blankUnlinkedInputs(): Promise<string[]> {
+    if (!this.spec) return [];
+    const blanked: string[] = [];
+    const targets = this.spec.feeds.flatMap((f) => [
+      ...(f.source ? [] : [feedInputName(f.id)]),
+      ...(f.micUrl ? [] : [micInputName(f.id)]),
+    ]);
+    for (const inputName of targets) {
+      try {
+        const { inputKind, inputSettings } = await this.call<{
+          inputKind?: string;
+          inputSettings: Record<string, unknown>;
+        }>('GetInputSettings', { inputName });
+        const media = inputKind === 'ffmpeg_source';
+        const key = media ? 'input' : 'url';
+        const empty = media ? '' : BLANK_URL;
+        if ((inputSettings[key] ?? '') === empty) continue;
+        await this.call('SetInputSettings', { inputName, inputSettings: { [key]: empty } });
+        blanked.push(inputName);
+      } catch {
+        // Quelle gibt es nicht – nichts zu tun
+      }
+    }
+    return blanked;
+  }
+
+  /**
    * Hält die Adressen der Feed-Quellen aktuell (z. B. nach Änderungen in den Einstellungen oder wenn
    * YouTube-/Twitch-Links auf die Player-Seite umgestellt werden), ohne „OBS einrichten“ auszulösen.
    */
@@ -311,6 +344,7 @@ export class ObsController extends EventEmitter {
         // Quelle (noch) nicht vorhanden – legt „OBS einrichten“ an
       }
     }
+    for (const name of await this.blankUnlinkedInputs()) changed.push(name);
     for (const feed of this.spec.feeds) {
       if (!feed.micUrl) continue;
       const inputName = micInputName(feed.id);
@@ -599,6 +633,11 @@ export class ObsController extends EventEmitter {
         }
         await ensureInScenes(MIC_SCENE, true);
       });
+
+    await step('Runner ohne Link', async () => {
+      const blanked = await this.blankUnlinkedInputs();
+      if (blanked.length) notes.push(`Ohne Link geleert (offline): ${blanked.join(', ')}`);
+    });
 
     // Reihenfolge: Feeds unten, darüber das Kommentar-Bild, ganz oben das Overlay
     for (const scene of [SCENE_A, SCENE_B])
