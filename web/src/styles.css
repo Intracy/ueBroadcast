@@ -1864,6 +1864,19 @@ legend + * {
 
 /* ================================================================== Runner-Überblick (Multiview) */
 
+.multiview-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 8px;
+}
+
+.multiview-head .live-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .multiview {
   /* Feste Kachelgröße: neue Runner reihen sich an, volle Zeilen brechen um */
   /* höchstens 264 px breit; auf schmaleren Regieplätzen schrumpft sie, damit 4 nebeneinander passen */

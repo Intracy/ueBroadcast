@@ -12,18 +12,23 @@ import { Icon } from '../theme/Icon';
 
 const LIVE_MONITORS_KEY = 'ueb.liveMonitors';
 
-/** Standard: Live-Bild im Programm an, in der Vorschau aus (jede Ansicht kostet die Runner Upload). */
-function loadLiveMonitors(): { preview: boolean; program: boolean } {
+type LiveMonitors = { preview: boolean; program: boolean; tiles: boolean };
+
+/**
+ * Standard: Live-Bild im Programm und in den Runner-Kacheln an, in der Vorschau aus (jede Ansicht kostet die
+ * Runner Upload und die Regie Download).
+ */
+function loadLiveMonitors(): LiveMonitors {
   try {
     const raw = localStorage.getItem(LIVE_MONITORS_KEY);
     if (raw) {
-      const v = JSON.parse(raw) as { preview?: unknown; program?: unknown };
-      return { preview: v.preview === true, program: v.program !== false };
+      const v = JSON.parse(raw) as { preview?: unknown; program?: unknown; tiles?: unknown };
+      return { preview: v.preview === true, program: v.program !== false, tiles: v.tiles !== false };
     }
   } catch {
     /* ignorieren */
   }
-  return { preview: false, program: true };
+  return { preview: false, program: true, tiles: true };
 }
 
 interface Props {
@@ -49,8 +54,8 @@ export function Regie({ state, production, offset }: Props) {
   };
   const board = withAvatars(formatUi(production.format).boardData?.(production, now, offset) ?? null, production.feeds);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(previewLayout?.slots[0]?.id ?? null);
-  const [liveMonitors, setLiveMonitors] = useState<{ preview: boolean; program: boolean }>(loadLiveMonitors);
-  const toggleLive = (kind: 'preview' | 'program') =>
+  const [liveMonitors, setLiveMonitors] = useState<LiveMonitors>(loadLiveMonitors);
+  const toggleLive = (kind: keyof LiveMonitors) =>
     setLiveMonitors((m) => {
       const next = { ...m, [kind]: !m[kind] };
       try {
@@ -327,7 +332,15 @@ export function Regie({ state, production, offset }: Props) {
 
         <CommentaryBar production={production} obs={state.obs} />
 
-        <Multiview production={production} insights={insights} now={now} offset={offset} onPick={pick} />
+        <Multiview
+          production={production}
+          insights={insights}
+          now={now}
+          offset={offset}
+          onPick={pick}
+          live={liveMonitors.tiles}
+          onToggleLive={() => toggleLive('tiles')}
+        />
       </div>
 
       <aside className="regie-side">

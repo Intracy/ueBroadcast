@@ -56,27 +56,54 @@ interface Props {
   now: number;
   offset: number;
   onPick: (feedId: string) => void;
+  /** Live-Bilder der Runner in den Kacheln zeigen (aus: spart Bandbreite bei Runnern und Regie) */
+  live?: boolean;
+  onToggleLive?: () => void;
 }
 
-export function Multiview({ production, insights, now, offset, onPick }: Props) {
+export function Multiview({ production, insights, now, offset, onPick, live = true, onToggleLive }: Props) {
   const ui = formatUi(production.format);
+  // Schalter auch in der Simulation, sobald Runner Links hinterlegt haben
+  const hasLinks = production.feeds.some((f) => !!f.previewUrl);
   return (
-    <section className="multiview" aria-label="Multiview">
-      {production.feeds.map((feed, i) => (
-        <FeedTile
-          key={feed.id}
-          index={i}
-          feed={feed}
-          insight={insights.get(feed.id)}
-          detail={ui.tileDetail?.(production.formatState, feed.id, feed) ?? null}
-          simulation={production.simulation}
-          now={now}
-          offset={offset}
-          onPick={() => onPick(feed.id)}
-        />
-      ))}
-      {production.commentary && <CommentaryTile production={production} onPick={() => onPick(HOST_FEED_ID)} />}
-    </section>
+    <>
+      {onToggleLive && (!production.simulation || hasLinks) && (
+        <div className="multiview-head">
+          <strong>Runner</strong>
+          {!live && <span className="muted small">Live-Bilder aus – Pegel und Status laufen weiter</span>}
+          <button
+            className={`live-toggle ${live ? 'on' : ''}`}
+            onClick={onToggleLive}
+            aria-pressed={live}
+            title={
+              live
+                ? 'Live-Bilder der Runner-Kacheln ausblenden (spart Bandbreite bei den Runnern und hier)'
+                : 'Live-Bilder in den Runner-Kacheln zeigen'
+            }
+          >
+            <Icon name={live ? 'videocam' : 'videocam_off'} size={16} />
+            Live-Bilder {live ? 'an' : 'aus'}
+          </button>
+        </div>
+      )}
+      <section className="multiview" aria-label="Multiview">
+        {production.feeds.map((feed, i) => (
+          <FeedTile
+            key={feed.id}
+            index={i}
+            feed={feed}
+            insight={insights.get(feed.id)}
+            detail={ui.tileDetail?.(production.formatState, feed.id, feed) ?? null}
+            simulation={production.simulation}
+            live={live}
+            now={now}
+            offset={offset}
+            onPick={() => onPick(feed.id)}
+          />
+        ))}
+        {production.commentary && <CommentaryTile production={production} onPick={() => onPick(HOST_FEED_ID)} />}
+      </section>
+    </>
   );
 }
 
@@ -143,6 +170,7 @@ function FeedTile({
   insight,
   detail,
   simulation,
+  live,
   now,
   offset,
   onPick,
@@ -152,12 +180,13 @@ function FeedTile({
   insight: FeedInsight | undefined;
   detail: string | null;
   simulation: boolean;
+  live: boolean;
   now: number;
   offset: number;
   onPick: () => void;
 }) {
   const hotkey = index < 9 ? String(index + 1) : index === 9 ? '0' : null;
-  const showVideo = canShowLive(feed, simulation);
+  const showVideo = live && canShowLive(feed, simulation);
   const cls = ['tile', feed.onProgram ? 'on-program' : '', feed.inPreview ? 'in-preview' : '', `status-${feed.status}`]
     .filter(Boolean)
     .join(' ');
