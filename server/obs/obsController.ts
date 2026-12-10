@@ -35,6 +35,13 @@ export interface ObsSetupSpec {
 
 type Req = { requestType: string; requestData?: Record<string, unknown> };
 
+type Tracks = Record<string, boolean>;
+const TRACK_KEYS = ['1', '2', '3', '4', '5', '6'];
+/** Keine Audiospur: Die Quelle ist in OBS weiter aktiv (mit Pegel), aber nicht in Stream oder Aufnahme. */
+const NO_TRACKS: Tracks = Object.fromEntries(TRACK_KEYS.map((k) => [k, false]));
+const ALL_TRACKS: Tracks = Object.fromEntries(TRACK_KEYS.map((k) => [k, true]));
+const hasTrack = (t: Tracks | undefined): t is Tracks => !!t && TRACK_KEYS.some((k) => t[k]);
+
 /** „OBS einrichten“ mit einzelnen fehlgeschlagenen Schritten */
 export class ObsSetupError extends Error {
   constructor(
@@ -104,6 +111,8 @@ export class ObsController extends EventEmitter {
   private itemIds = new Map<string, number>();
   /** Quellen, auf denen der Ducking-Filter schon liegt (je Verbindung neu geprüft) */
   private duckFilters = new Map<string, string>();
+  /** Audiospuren, auf denen eine Runner-Quelle zu hören ist, wenn sie offen ist (aus OBS übernommen). */
+  private onTracks = new Map<string, Tracks>();
   private reconnectTimer: NodeJS.Timeout | null = null;
   private stopped = false;
 
@@ -170,6 +179,7 @@ export class ObsController extends EventEmitter {
     this.url = url;
     this.password = password;
     this.itemIds.clear();
+    this.onTracks.clear();
     this.update({
       mode: url ? 'obs' : 'simulation',
       connected: false,
@@ -439,6 +449,7 @@ export class ObsController extends EventEmitter {
         if (inputNames.has(name) && wantedKind && currentKind && currentKind !== wantedKind) {
           // Signalart gewechselt (Stream ↔ Browser-Link): Quelle neu anlegen
           await this.call('RemoveInput', { inputName: name });
+          this.onTracks.delete(name);
           inputNames.delete(name);
           notes.push(`Quelle „${name}“ neu angelegt (Signalart geändert)`);
         }
@@ -581,8 +592,8 @@ export class ObsController extends EventEmitter {
             inputSettings: settings,
             sceneItemEnabled: true,
           });
-          // zu, bis die Regie es öffnet
-          await this.call('SetInputMute', { inputName: name, inputMuted: true });
+          // zu, bis die Regie es öffnet – über die Audiospuren, damit der Pegel sichtbar bleibt
+          await this.setHeard([{ inputName: name, heard: false }]);
           inputNames.add(name);
           notes.push(`Mikro „${name}“ angelegt`);
         }
@@ -846,12 +857,33 @@ export class ObsController extends EventEmitter {
   /** Audio-Follow: nur die angegebenen Feeds sind hörbar. */
   async setAudible(audibleFeedIds: Set<string>): Promise<void> {
     if (!this.active || !this.spec) return;
-    const requests: Req[] = this.spec.feeds
+    const requests = this.spec.feeds
       .filter((f) => this.itemIds.has(`${SCENE_A}|${feedInputName(f.id)}`))
-      .map((f) => ({
-        requestType: 'SetInputMute',
-        requestData: { inputName: feedInputName(f.id), inputMuted: !audibleFeedIds.has(f.id) },
-      }));
+      .map((f) => ({ inputName: feedInputName(f.id), heard: audibleFeedIds.has(f.id) }));
+    await this.setHeard(requests);
+  }
+
+  /**
+   * Schaltet Runner-Quellen hörbar oder still, ohne sie stummzuschalten: Eine stummgeschaltete Quelle meldet
+   * in OBS keinen Pegel mehr. Still heißt daher „auf keiner Audiospur“ – sie läuft weiter, ihr Pegel kommt
+   * in der Regie an (ausgegraut), aber sie ist weder im Stream noch in der Aufnahme. Beim Öffnen kommen die
+   * Spuren zurück, die sie vorher in OBS hatte (sonst die einer anderen offenen Runner-Quelle, sonst alle).
+   */
+  private async setHeard(list: Array<{ inputName: string; heard: boolean }>): Promise<void> {
+    if (!list.length) return;
+    for (const { inputName } of list) {
+      if (this.onTracks.has(inputName)) continue;
+      const res = await this.call<{ inputAudioTracks: Tracks }>('GetInputAudioTracks', { inputName }).catch(() => null);
+      if (hasTrack(res?.inputAudioTracks)) this.onTracks.set(inputName, { ...res.inputAudioTracks });
+    }
+    const fallback = [...this.onTracks.values()][0] ?? ALL_TRACKS;
+    const requests: Req[] = list.flatMap(({ inputName, heard }) => [
+      { requestType: 'SetInputMute', requestData: { inputName, inputMuted: false } },
+      {
+        requestType: 'SetInputAudioTracks',
+        requestData: { inputName, inputAudioTracks: heard ? (this.onTracks.get(inputName) ?? fallback) : NO_TRACKS },
+      },
+    ]);
     await this.batch(requests);
   }
 
@@ -989,13 +1021,10 @@ export class ObsController extends EventEmitter {
     if (!this.active || !this.spec) return;
     const { inputs } = await this.call<{ inputs: Array<{ inputName: string }> }>('GetInputList');
     const existing = new Set(inputs.map((i) => i.inputName));
-    const requests: Req[] = this.spec.feeds
+    const requests = this.spec.feeds
       .filter((f) => f.micUrl && existing.has(micInputName(f.id)))
-      .map((f) => ({
-        requestType: 'SetInputMute',
-        requestData: { inputName: micInputName(f.id), inputMuted: !openFeedIds.has(f.id) },
-      }));
-    await this.batch(requests);
+      .map((f) => ({ inputName: micInputName(f.id), heard: openFeedIds.has(f.id) }));
+    await this.setHeard(requests);
   }
 
   /** Wiedergabestatus der Medienquellen (Fallback, wenn kein Ingest-Server abgefragt wird). */

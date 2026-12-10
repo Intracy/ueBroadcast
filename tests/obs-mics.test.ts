@@ -10,7 +10,10 @@ function fakeObs() {
     string,
     Array<{ sceneItemId: number; sourceName: string; enabled: boolean; transform: any }>
   >();
-  const inputs = new Map<string, { kind: string; settings: any; muted: boolean; volumeDb?: number }>();
+  const inputs = new Map<
+    string,
+    { kind: string; settings: any; muted: boolean; volumeDb?: number; tracks: Record<string, boolean> }
+  >();
   const filters = new Map<string, { kind: string; settings: any; enabled: boolean }>();
   let nextId = 1;
   scenes.set('Szene', []);
@@ -34,7 +37,12 @@ function fakeObs() {
       case 'GetInputList':
         return { inputs: [...inputs].map(([inputName, i]) => ({ inputName, inputKind: i.kind })) };
       case 'CreateInput': {
-        inputs.set(d.inputName, { kind: d.inputKind, settings: d.inputSettings, muted: false });
+        inputs.set(d.inputName, {
+          kind: d.inputKind,
+          settings: d.inputSettings,
+          muted: false,
+          tracks: { '1': true, '2': true, '3': false, '4': false, '5': false, '6': false },
+        });
         const id = nextId++;
         scenes
           .get(d.sceneName)!
@@ -79,6 +87,11 @@ function fakeObs() {
         return {};
       case 'SetInputMute':
         inputs.get(d.inputName)!.muted = d.inputMuted;
+        return {};
+      case 'GetInputAudioTracks':
+        return { inputAudioTracks: { ...inputs.get(d.inputName)!.tracks } };
+      case 'SetInputAudioTracks':
+        Object.assign(inputs.get(d.inputName)!.tracks, d.inputAudioTracks);
         return {};
       case 'SetInputVolume':
         inputs.get(d.inputName)!.volumeDb = d.inputVolumeDb;
@@ -139,7 +152,7 @@ function fakeObs() {
     });
   });
   const addInput = (sceneName: string, inputName: string, kind: string) => {
-    inputs.set(inputName, { kind, settings: {}, muted: false });
+    inputs.set(inputName, { kind, settings: {}, muted: false, tracks: { '1': true } });
     scenes.get(sceneName)!.push({ sceneItemId: nextId++, sourceName: inputName, enabled: true, transform: {} });
   };
   return { wss, scenes, inputs, filters, addInput, program: () => program };
@@ -177,11 +190,13 @@ describe('OBS: Runner-Mikros', () => {
     const notes = await obs.setup();
     expect(notes).toContain(`Szene „${MIC_SCENE}“ angelegt`);
     expect(fake.scenes.get(MIC_SCENE)!.map((i) => i.sourceName)).toEqual([micInputName('r1'), micInputName('r2')]);
+    // Still = auf keiner Audiospur, aber nicht stumm: So meldet OBS weiter den Pegel
     expect(fake.inputs.get(micInputName('r1'))).toMatchObject({
       kind: 'browser_source',
-      muted: true,
+      muted: false,
       settings: { reroute_audio: true },
     });
+    expect(Object.values(fake.inputs.get(micInputName('r1'))!.tracks).some(Boolean)).toBe(false);
     expect(fake.inputs.has(micInputName('r3'))).toBe(false);
     for (const scene of ['ueB Programm A', 'ueB Programm B']) {
       const item = fake.scenes.get(scene)!.find((i) => i.sourceName === MIC_SCENE)!;
@@ -192,8 +207,18 @@ describe('OBS: Runner-Mikros', () => {
       expect(fake.scenes.get(scene)!.at(-1)!.sourceName).toBe('ueB Overlay');
     }
     await obs.setMics(new Set(['r2']));
-    expect(fake.inputs.get(micInputName('r1'))!.muted).toBe(true);
+    expect(fake.inputs.get(micInputName('r1'))!.muted).toBe(false);
+    expect(Object.values(fake.inputs.get(micInputName('r1'))!.tracks).some(Boolean)).toBe(false);
     expect(fake.inputs.get(micInputName('r2'))!.muted).toBe(false);
+    // Beim Öffnen kommen die Spuren zurück, die die Quelle in OBS hatte
+    expect(fake.inputs.get(micInputName('r2'))!.tracks).toEqual({
+      '1': true,
+      '2': true,
+      '3': false,
+      '4': false,
+      '5': false,
+      '6': false,
+    });
     // Zweites Einrichten legt nichts doppelt an
     await obs.setup();
     expect(fake.scenes.get(MIC_SCENE)!.length).toBe(2);
