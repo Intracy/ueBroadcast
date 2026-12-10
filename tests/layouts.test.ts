@@ -59,6 +59,8 @@ describe('Layouts', () => {
     // Reihenfolge bleibt: Hauptbild und der nächste Runner
     expect(r).toEqual({ layoutId: 'featured1', slots: { main: 'a', side3: 'b' } });
     expect(layout('featured1').slots.find((s) => s.id === 'side3')).toMatchObject({ x: 0.75, y: 0.5 });
+    // Freie Fläche oben rechts bleibt leer, ohne Logos
+    expect(layout('featured1').noLogos).toBe(true);
   });
 
   it('bietet 5er bis 9er passend zur Zahl der Feeds', () => {

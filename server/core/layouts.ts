@@ -49,6 +49,7 @@ const BASE_LAYOUTS: LayoutDef[] = [
     id: 'featured1',
     name: 'Haupt + 1',
     hotkey: 'x',
+    noLogos: true,
     slots: [
       // Wie „Haupt + 3“, aber nur das unterste Nebenbild; die beiden oberen Plätze rechts bleiben frei
       { id: 'main', x: 0, y: 0, w: 0.75, h: 0.75 },

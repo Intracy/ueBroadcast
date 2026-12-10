@@ -51,6 +51,8 @@ export interface LayoutDef {
   slots: SlotDef[];
   /** Slot, in dem die Kommentar-Kamera fest liegt (lässt sich nicht neu belegen) */
   hostSlot?: string;
+  /** Keine Logos (Event, Veranstalter) in der freien Fläche – sie bleibt leer */
+  noLogos?: boolean;
 }
 
 /** Belegung eines Layouts: Slot-ID → Feed-ID */
