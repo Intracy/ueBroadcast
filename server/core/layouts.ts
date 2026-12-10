@@ -45,6 +45,16 @@ const BASE_LAYOUTS: LayoutDef[] = [
       { id: 'side3', x: 0.75, y: 0.5, w: 0.25, h: 0.25 },
     ],
   },
+  {
+    id: 'featured1',
+    name: 'Haupt + 1',
+    hotkey: 'x',
+    slots: [
+      // Wie „Haupt + 3“, aber nur das unterste Nebenbild; die beiden oberen Plätze rechts bleiben frei
+      { id: 'main', x: 0, y: 0, w: 0.75, h: 0.75 },
+      { id: 'side3', x: 0.75, y: 0.5, w: 0.25, h: 0.25 },
+    ],
+  },
   { id: 'quad', name: '4er', hotkey: 'r', slots: grid16x9(2, 2, 4) },
   { id: 'grid', name: 'Alle', hotkey: 't', slots: [] },
   { id: 'starting', name: 'Starting Soon', hotkey: 'z', slots: [] },

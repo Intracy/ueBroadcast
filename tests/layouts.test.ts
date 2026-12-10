@@ -53,12 +53,21 @@ describe('Layouts', () => {
     expect(g[8].x).toBeCloseTo(0.25, 9);
   });
 
+  it('Haupt + 1: Hauptbild plus ein Nebenbild unten rechts, oben rechts frei', () => {
+    const from = { layoutId: 'featured', slots: { main: 'a', side1: 'b', side2: 'c', side3: 'd' } };
+    const r = switchLayout(from, layout('featured'), layout('featured1'));
+    // Reihenfolge bleibt: Hauptbild und der nächste Runner
+    expect(r).toEqual({ layoutId: 'featured1', slots: { main: 'a', side3: 'b' } });
+    expect(layout('featured1').slots.find((s) => s.id === 'side3')).toMatchObject({ x: 0.75, y: 0.5 });
+  });
+
   it('bietet 5er bis 9er passend zur Zahl der Feeds', () => {
     const ids = (n: number) => defaultLayouts(n).map((l) => l.id);
     expect(ids(8)).toEqual([
       'single',
       'duo',
       'featured',
+      'featured1',
       'quad',
       'grid5',
       'grid6',
