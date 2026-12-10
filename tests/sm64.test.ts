@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AlertLevel, FeedState } from '../shared/types';
-import { Sm64Engine } from '../server/formats/sm64/engine';
+import { Sm64Engine, starsFromSplitName } from '../server/formats/sm64/engine';
 import { scoreRunner } from '../server/formats/sm64/radar';
 import { DEFAULT_SPLITS } from '../server/formats/sm64/splits';
 import { Sm64Simulator } from '../server/formats/sm64/simulator';
@@ -65,6 +65,39 @@ describe('SM64-Run-Logik', () => {
     expect(r.stars).toBe(5);
     expect(r.splitName).toBe("Whomp's Fortress");
     expect(r.deltaMs).toBe(-10_000);
+  });
+
+  it('liest die Sterne aus den eigenen LiveSplit-Split-Namen des Runners', () => {
+    const { engine } = setup();
+    const snap = (splitIndex: number, splitName: string | undefined, currentMs: number) =>
+      engine.applySnapshot('r1', { phase: 'Running', splitIndex, currentMs, splitName }, 'relay');
+    snap(0, 'BoB + WF (8)', 0);
+    // Nach dem ersten Split: 8 Sterne laut Name – nicht 5 wie in der Vorlage
+    snap(1, 'CCM 13', 300_000);
+    expect(engine.runner('r1').stars).toBe(8);
+    expect(engine.runner('r1').splitName).toBe('CCM 13');
+    snap(2, 'Bowser 1', 500_000);
+    expect(engine.runner('r1').stars).toBe(13);
+    // Split ohne passende Zahl („Bowser 1“ < 13): Sterne bleiben
+    snap(3, '[20] LLL', 600_000);
+    expect(engine.runner('r1').stars).toBe(13);
+    snap(4, 'SSL', 700_000);
+    expect(engine.runner('r1').stars).toBe(20);
+    // Undo Split: zurück auf den Stand davor
+    snap(3, '[20] LLL', 701_000);
+    expect(engine.runner('r1').stars).toBe(13);
+    // Mehr Splits als die Vorlage hat: zählt trotzdem weiter
+    for (let k = 4; k <= 25; k++) snap(k, `Split ${20 + k}`, 700_000 + k * 1000);
+    expect(engine.runner('r1').stars).toBe(44);
+  });
+
+  it('erkennt Sternzahlen in Split-Namen', () => {
+    expect(starsFromSplitName('BoB (8)', 0, 70)).toBe(8);
+    expect(starsFromSplitName('WF 15', 8, 70)).toBe(15);
+    expect(starsFromSplitName('Bowser 2', 30, 70)).toBeNull();
+    expect(starsFromSplitName('DDD 1:23', 30, 70)).toBeNull();
+    expect(starsFromSplitName('Bob-omb Battlefield', 0, 70)).toBeNull();
+    expect(starsFromSplitName('70 Star - Bowser in the Sky (70)', 63, 70)).toBe(70);
   });
 
   it('übernimmt das Delta aus LiveSplit, wenn geliefert', () => {

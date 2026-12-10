@@ -64,6 +64,8 @@ export class Sm64Engine {
   /** Simulation wurde frisch gestartet: keine Vorgeschichte mehr anlegen (auch nach Neustart) */
   freshSimulation = false;
   private flags = new Map<string, RunFlags>();
+  /** Je Runner im laufenden Run: LiveSplit-Splitstand und Sterne aus den eigenen Split-Namen */
+  private live = new Map<string, LiveSplitTrack>();
 
   constructor(
     opts: EngineOptions,
@@ -204,6 +206,12 @@ export class Sm64Engine {
           r.splitName = this.splits[target]?.name ?? null;
           significant = true;
         }
+        // Sterne aus den Split-Namen des Runners (z. B. „BoB (8)“), wenn er sie dort führt
+        const named = this.trackLiveSplit(r, snap);
+        if (named !== null && named !== r.stars) {
+          r.stars = named;
+          significant = true;
+        }
         // Eigener Split-Name des Runners (aus LiveSplit) hat Vorrang vor dem Namen der Standard-Route
         if (snap.splitName) r.splitName = snap.splitName;
         const phase = snap.phase === 'Running' ? 'running' : 'paused';
@@ -276,7 +284,36 @@ export class Sm64Engine {
     this.ctx.log('run', `${r.name}: Ziel in LiveSplit zurückgenommen – Run läuft weiter, zählt noch nicht`);
   }
 
+  /**
+   * Verfolgt den Splitstand, wie LiveSplit ihn meldet (unabhängig von der Länge der Standard-Route), und liest
+   * die Sternzahl aus dem Namen des gerade abgeschlossenen Splits. Jeder Runner hat eigene Splits: Die Vorlage
+   * der Kategorie kennt seine Route nicht. Gibt die Sterne laut Split-Namen zurück, oder null, solange kein
+   * Split-Name dieses Runs eine Sternzahl trug (dann gilt weiter die Vorlage).
+   */
+  private trackLiveSplit(r: Sm64Runner, snap: RunSnapshot): number | null {
+    const raw = Math.max(0, snap.splitIndex);
+    let lv = this.live.get(r.feedId);
+    if (!lv) {
+      lv = { idx: 0, name: null, named: false, starsAt: [0] };
+      this.live.set(r.feedId, lv);
+    }
+    if (raw > lv.idx) {
+      const before = lv.starsAt[lv.idx] ?? 0;
+      // Nur bei genau einem neuen Split wissen wir, wie er hieß (der Name kam mit der Meldung davor)
+      const parsed = raw === lv.idx + 1 && lv.name ? starsFromSplitName(lv.name, before, this.goalStars) : null;
+      if (parsed !== null) lv.named = true;
+      for (let k = lv.idx + 1; k <= raw; k++) lv.starsAt[k] = k === raw && parsed !== null ? parsed : before;
+    } else if (raw < lv.idx) {
+      // Split in LiveSplit rückgängig gemacht
+      lv.starsAt.length = raw + 1;
+    }
+    lv.idx = raw;
+    if (snap.splitName) lv.name = snap.splitName;
+    return lv.named ? (lv.starsAt[raw] ?? 0) : null;
+  }
+
   private startRun(r: Sm64Runner, now: number): void {
+    this.live.delete(r.feedId);
     r.phase = 'running';
     r.splitIndex = 0;
     r.splitName = this.splits[0]?.name ?? null;
@@ -325,6 +362,7 @@ export class Sm64Engine {
   }
 
   private reset(r: Sm64Runner): void {
+    this.live.delete(r.feedId);
     r.totalStars += r.stars;
     r.resets += 1;
     this.ctx.log('run', `${r.name}: Reset bei ${r.stars} Sternen (${formatDuration(r.currentMs)})`);
@@ -667,6 +705,29 @@ export class Sm64Engine {
     if (d?.scoring) this.scoring = d.scoring;
     this.rollDay(this.ctx.now());
   }
+}
+
+interface LiveSplitTrack {
+  /** Splitindex laut LiveSplit */
+  idx: number;
+  /** Name des aktuellen Splits laut LiveSplit (der als Nächstes abgeschlossen wird) */
+  name: string | null;
+  /** Mindestens ein Split-Name dieses Runs trug eine Sternzahl */
+  named: boolean;
+  /** Sterne nach Split k (Index = Anzahl abgeschlossener Splits) */
+  starsAt: number[];
+}
+
+/**
+ * Sternzahl aus einem LiveSplit-Split-Namen, wie Mario-64-Runner sie oft führen: „BoB (8)“, „WF 15“, „[20] BitDW“,
+ * „Lobby 8★“. Genommen wird die letzte Zahl, die zum Lauf passt: nicht kleiner als die Sterne davor und nicht
+ * über dem Ziel (so bleibt z. B. „Bowser 2“ bei 30 Sternen ohne Wirkung). Uhrzeiten wie „1:23“ zählen nicht.
+ */
+export function starsFromSplitName(name: string, before: number, goalStars: number): number | null {
+  const max = Math.max(goalStars, 120);
+  const text = name.replace(/\d+[:.]\d+([:.]\d+)?/g, ' ');
+  const nums = (text.match(/\d+/g) ?? []).map(Number).filter((n) => n >= before && n <= max && n > 0);
+  return nums.length ? nums[nums.length - 1] : null;
 }
 
 function checkRunMs(ms: unknown): asserts ms is number {
