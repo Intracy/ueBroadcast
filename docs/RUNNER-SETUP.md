@@ -50,12 +50,12 @@ Auf dem Mac heißt das Gerät nach der Installation von BlackHole einfach **„B
 
 ## Schritt 2 – OBS vorbereiten
 
-### Szene „ueBroadcast“ anlegen
+### Deine Game-Szene nutzen – keine neue Szene nötig
 
-1. In OBS eine **neue Szene** anlegen, z. B. **„ueBroadcast“**.
-2. Darin dein **Spielbild** einfügen – Spielaufnahme, Capture-Karte oder Emulator-Fenster (gern als _Bestehende Quelle_ aus deiner Stream-Szene) – und auf die **ganze Leinwand** ziehen: Rechtsklick → _Transformieren_ → _An Bildschirm anpassen_.
-3. Deine **Facecam** dazulegen, wie du sie auch sonst im Stream hast (z. B. klein in einer Ecke, die das Spiel nicht verdeckt).
-4. **Keine** Overlays, Alerts, Chat-Boxen oder Timer in diese Szene – die Grafik macht die Regie.
+Du musst **keine neue Szene** anlegen. Die Regie bekommt einfach **die Game-Szene, in der du deinen Run streamst** – also dein Spielbild mit Facecam, so wie du es sonst auch zeigst. Diese Szene stellst du gleich als **Ausgabe der virtuellen Kamera** ein (siehe „Virtuelle Kamera auf die Szene stellen“ unten).
+
+- Das **Spielbild** sollte möglichst groß und gut sichtbar sein, die **Facecam** so, wie du sie sonst im Stream hast.
+- Alerts, Chat-Boxen oder große Overlays in der Szene sieht die Regie mit. Wenn es geht, blende sie für das Event aus oder lege sie in eine andere Szene – die Grafik (Namen, Sterne, Tabelle) macht die Regie.
 
 Deine eigene Stream-Szene bleibt, wie sie ist. Du kannst parallel selbst streamen.
 
@@ -101,10 +101,10 @@ Das kostenlose OBS-Plugin [Audio Monitor](https://github.com/exeldro/obs-audio-m
 
 1. OBS → **Steuerung** → beim **Zahnrad** neben _Virtuelle Kamera starten_:
    - Ausgabetyp: **Szene**
-   - Ausgabeauswahl: **„ueBroadcast“**
+   - Ausgabeauswahl: **deine Game-Szene** – die Szene, in der du den Run streamst
 2. **Virtuelle Kamera starten**.
 
-So sieht die Regie immer deine Game-Szene mit Facecam, egal welche Szene du selbst gerade streamst.
+So sieht die Regie immer deine Game-Szene mit Facecam – auch wenn du in deinem eigenen Stream gerade eine andere Szene zeigst (z. B. Pause oder Just Chatting).
 
 ---
 
@@ -188,7 +188,7 @@ Im Stream steht bei dir „**offline**“ (rot), solange kein Bild ankommt, und 
 ## Checkliste vor jedem Event-Tag
 
 - [ ] Headset auf, Lautsprecher aus
-- [ ] OBS offen, **Virtuelle Kamera gestartet** (Ausgabe: Szene „ueBroadcast“)
+- [ ] OBS offen, **Virtuelle Kamera gestartet** (Ausgabe: deine Game-Szene)
 - [ ] Spielton läuft ins Audiokabel (Variante A: Monitoring „Monitor und Ausgabe“ · Variante B: Filter „Audio Monitor“ auf „CABLE Input“)
 - [ ] LiveSplit-Splits tragen die Sternzahl im Namen, z. B. `WF (15)`
 - [ ] **Raum 1** „SM64 Event GAME GAMESOUND“ offen und gestartet (OBS Virtual Camera + CABLE Output)
@@ -204,7 +204,7 @@ Im Stream steht bei dir „**offline**“ (rot), solange kein Bild ankommt, und 
 | Problem                                                               | Lösung                                                                                                                                                                                                             |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | „OBS Virtual Camera“ fehlt in der Liste                               | In OBS _Virtuelle Kamera starten_, dann den VDO.Ninja-Tab neu laden.                                                                                                                                               |
-| Bild ist schwarz                                                      | Ausgabetyp der virtuellen Kamera auf **Szene „ueBroadcast“** stellen; prüfen, ob das Spielbild in der Szene sichtbar ist.                                                                                          |
+| Bild ist schwarz                                                      | Bei der virtuellen Kamera Ausgabetyp **Szene** und als Auswahl **deine Game-Szene** einstellen; prüfen, ob das Spielbild in der Szene sichtbar ist.                                                                |
 | Kein Spielton bei der Regie                                           | Variante A: OBS-Monitoring-Gerät = „CABLE Input“, Spielquelle auf „Monitor und Ausgabe“. Variante B: Filter „Audio Monitor“ auf der Spielquelle, Device „CABLE Input“. In Raum 1 „CABLE Output“ als Audio gewählt? |
 | Regie hört mich im Spielton                                           | Variante A: Mikrofon in OBS auf „Monitor aus“ stellen. Variante B: den Filter „Audio Monitor“ nur auf der Spielquelle – nicht auf Mikro oder Desktop-Audio.                                                        |
 | Regie hört das Spiel im Mikro                                         | Kopfhörer statt Lautsprecher benutzen.                                                                                                                                                                             |
