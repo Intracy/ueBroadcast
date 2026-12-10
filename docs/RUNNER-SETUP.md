@@ -1,16 +1,23 @@
 # Runner-Setup – so kommst du in die Regie
 
-Diese Anleitung bekommt jeder Runner zusammen mit seinen **persönlichen Links**. Du brauchst etwa **20 Minuten**, am besten vor dem Event einmal mit der Regie zusammen durchspielen.
+Diese Anleitung bekommt jeder Runner zusammen mit seinem **persönlichen Relay-Code**. Du brauchst etwa **20 Minuten**, am besten vor dem Event einmal mit der Regie zusammen durchspielen.
 
 Am Ende schickst du der Regie drei Dinge:
 
-| #   | Was                      | Wie                                                             |
-| --- | ------------------------ | --------------------------------------------------------------- |
-| 1   | **Spielbild + Spielton** | VDO.Ninja-Link 1 – OBS Virtuelle Kamera + virtuelles Audiokabel |
-| 2   | **Mikrofon**             | VDO.Ninja-Link 2 – nur dein Mikro, ohne Bild                    |
-| 3   | **Splits aus LiveSplit** | Split-Relay mit deinem Relay-Code                               |
+| #   | Was                            | Wie                                                                                         |
+| --- | ------------------------------ | ------------------------------------------------------------------------------------------- |
+| 1   | **Spiel + Facecam + Spielton** | VDO.Ninja-Raum 1 „SM64 Event GAME GAMESOUND“ – OBS Virtuelle Kamera + virtuelles Audiokabel |
+| 2   | **Mikrofon**                   | VDO.Ninja-Raum 2 „SM64 Live Event MIC“ – nur dein Mikro, ohne Bild                          |
+| 3   | **Splits aus LiveSplit**       | Split-Relay mit deinem Relay-Code                                                           |
 
-> **Deine Links sind persönlich.** Bitte nicht weitergeben, nicht im Stream zeigen und nicht in den Chat posten.
+### Die beiden VDO.Ninja-Räume
+
+| Raum                          | Link                                                                                                                                                   | Passwort | Was du sendest                                                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **SM64 Event GAME GAMESOUND** | [vdo.ninja/?room=SM64_Event_GAME_GAMESOUND&broadcast&hash=5097](https://vdo.ninja/?room=SM64_Event_GAME_GAMESOUND&broadcast&hash=5097)                 | `SM64`   | **Video:** OBS Virtuelle Kamera (Game-Szene + Facecam aus deinem OBS) · **Audio:** virtuelles Audiokabel mit dem Spielton |
+| **SM64 Live Event MIC**       | [vdo.ninja/?room=SM64_Live_Event_MIC&broadcast&hash=5097&miconlyoption](https://vdo.ninja/?room=SM64_Live_Event_MIC&broadcast&hash=5097&miconlyoption) | `SM64`   | **Audio:** deine Mikrofon-Quelle, kein Bild                                                                               |
+
+> **Raum-Links, Passwort und Relay-Code nicht weitergeben**, nicht im Stream zeigen und nicht in den Chat posten.
 
 ---
 
@@ -46,9 +53,9 @@ Auf dem Mac heißt das Gerät nach der Installation von BlackHole einfach **„B
 ### Szene „ueBroadcast“ anlegen
 
 1. In OBS eine **neue Szene** anlegen, z. B. **„ueBroadcast“**.
-2. Darin **nur das Spielbild** einfügen – deine Spielaufnahme, Capture-Karte oder das Emulator-Fenster (gern als _Bestehende Quelle_ aus deiner Stream-Szene).
-3. Das Spielbild auf die **ganze Leinwand** ziehen: Rechtsklick → _Transformieren_ → _An Bildschirm anpassen_.
-4. **Keine** Overlays, Alerts, Chat-Boxen, Webcam oder Timer in diese Szene – die Grafik macht die Regie.
+2. Darin dein **Spielbild** einfügen – Spielaufnahme, Capture-Karte oder Emulator-Fenster (gern als _Bestehende Quelle_ aus deiner Stream-Szene) – und auf die **ganze Leinwand** ziehen: Rechtsklick → _Transformieren_ → _An Bildschirm anpassen_.
+3. Deine **Facecam** dazulegen, wie du sie auch sonst im Stream hast (z. B. klein in einer Ecke, die das Spiel nicht verdeckt).
+4. **Keine** Overlays, Alerts, Chat-Boxen oder Timer in diese Szene – die Grafik macht die Regie.
 
 Deine eigene Stream-Szene bleibt, wie sie ist. Du kannst parallel selbst streamen.
 
@@ -72,32 +79,38 @@ Jetzt läuft nur dein Spielton ins Kabel. Dein Mikro schickst du getrennt (Schri
    - Ausgabeauswahl: **„ueBroadcast“**
 2. **Virtuelle Kamera starten**.
 
-So sieht die Regie immer nur dein Spielbild, egal welche Szene du selbst gerade streamst.
+So sieht die Regie immer deine Game-Szene mit Facecam, egal welche Szene du selbst gerade streamst.
 
 ---
 
-## Schritt 3 – VDO.Ninja-Link 1: Spielbild + Spielton
+## Schritt 3 – VDO.Ninja-Raum 1: Game + Facecam + Spielton
 
-1. **Link 1** aus deiner Nachricht in **Chrome oder Edge** öffnen (eigenes Fenster, nicht nur ein Tab).
-2. Bei der Abfrage den Zugriff auf Kamera und Mikrofon **erlauben**.
-3. Auswählen:
-   - **Video:** **„OBS Virtual Camera“**
-   - **Audio:** **„CABLE Output (VB-Audio Virtual Cable)“** (macOS: **„BlackHole 2ch“**)
-4. Auf **Start** klicken.
+**Raum:** SM64 Event GAME GAMESOUND · **Passwort:** `SM64`
+**Link:** <https://vdo.ninja/?room=SM64_Event_GAME_GAMESOUND&broadcast&hash=5097>
 
-Qualität und Tonformat (Stereo, ohne Sprachfilter) stehen schon im Link, daran musst du nichts ändern.
+1. Den Link in **Chrome oder Edge** öffnen (eigenes Fenster, nicht nur ein Tab).
+2. Fragt VDO.Ninja nach dem Passwort: **`SM64`** eingeben. Fragt es nach einem Namen: deinen **Runner-Namen**.
+3. Bei der Abfrage den Zugriff auf Kamera und Mikrofon **erlauben**.
+4. Auswählen:
+   - **Video:** **„OBS Virtual Camera“** – deine Game-Szene mit Facecam aus OBS
+   - **Audio:** **„CABLE Output (VB-Audio Virtual Cable)“** (macOS: **„BlackHole 2ch“**) – der Spielton
+5. Auf **Start** bzw. **Raum betreten** klicken.
 
-**Prüfen:** Im Vorschaubild ist dein Spiel zu sehen, und der Pegel bewegt sich, wenn das Spiel Ton macht – aber **nicht**, wenn du sprichst.
+**Prüfen:** Im Vorschaubild sind dein Spiel und deine Facecam zu sehen, und der Pegel bewegt sich, wenn das Spiel Ton macht – aber **nicht**, wenn du sprichst.
 
 > Fenster während des Events **offen lassen**. Minimieren ist okay, schließen beendet die Übertragung.
 
 ---
 
-## Schritt 4 – VDO.Ninja-Link 2: Mikrofon
+## Schritt 4 – VDO.Ninja-Raum 2: Mikrofon
 
-1. **Link 2** in einem **zweiten Fenster** öffnen.
-2. **Audio:** dein **Headset- bzw. Stream-Mikrofon** wählen. Video ist im Link schon ausgeschaltet.
-3. Auf **Start** klicken.
+**Raum:** SM64 Live Event MIC · **Passwort:** `SM64`
+**Link:** <https://vdo.ninja/?room=SM64_Live_Event_MIC&broadcast&hash=5097&miconlyoption>
+
+1. Den Link in einem **zweiten Fenster** öffnen.
+2. Passwort **`SM64`** bzw. deinen **Runner-Namen** eingeben, falls danach gefragt wird.
+3. **Audio:** deine **Mikrofon-Quelle** wählen (Headset- bzw. Stream-Mikrofon). Ein Bild sendest du hier nicht.
+4. Auf **Start** bzw. **Raum betreten** klicken.
 
 VDO.Ninja nutzt hier Rauschunterdrückung und Pegelausgleich, das ist gewollt.
 
@@ -112,11 +125,14 @@ VDO.Ninja nutzt hier Rauschunterdrückung und Pegelausgleich, das ist gewollt.
 Damit Tabelle, Sterne und Zeiten im Stream automatisch stimmen, schickt das Split-Relay deine LiveSplit-Daten an die Regie.
 
 1. **LiveSplit** öffnen, deine **70-Star-Splits** laden.
-2. In LiveSplit **Rechtsklick → Control → Start TCP Server**. (Bei jedem LiveSplit-Start wiederholen.)
-3. **[ueBroadcast-Split-Relay.exe](https://github.com/Intracy/uebroadcast/raw/main/runner/ueBroadcast-Split-Relay.exe)** herunterladen und starten.
+2. Server-Port prüfen: In LiveSplit **Rechtsklick → Settings → Server Port** muss **`16834`** stehen – **kein anderer Port**, sonst findet das Relay LiveSplit nicht.
+3. In LiveSplit **Rechtsklick → Control → Start TCP Server**. (Bei jedem LiveSplit-Start wiederholen – oder unter _Settings → Startup Behavior_ „Start TCP Server“ wählen, dann startet er automatisch.)
+4. **[ueBroadcast-Split-Relay.exe](https://github.com/Intracy/uebroadcast/raw/main/runner/ueBroadcast-Split-Relay.exe)** herunterladen und starten.
    - Windows-Warnung „Der Computer wurde durch Windows geschützt“: _Weitere Informationen → Trotzdem ausführen_.
-4. Beim ersten Start fragt das Relay nach deinem **Relay-Code** – den Code aus der Nachricht (Punkt 3) einfügen, Enter.
-5. Das Fenster zeigt jetzt, dass es mit LiveSplit und der Regie verbunden ist. **Offen lassen.**
+   - **Windows 11: Intelligente App-Steuerung (Smart App Control) muss aus sein**, sonst blockiert Windows das Relay ohne „Trotzdem ausführen“-Knopf. So geht's: _Start → **Windows-Sicherheit** → **App- & Browsersteuerung** → **Einstellungen für intelligente App-Steuerung** → **Aus**_. Steht dort schon „Aus“, musst du nichts tun.
+   - Achtung: Je nach Windows-Stand lässt sich die intelligente App-Steuerung danach nur mit einem Zurücksetzen von Windows wieder einschalten. Windows zeigt das beim Ausschalten an.
+5. Beim ersten Start fragt das Relay nach deinem **Relay-Code** – den Code aus der Nachricht (Punkt 3) einfügen, Enter.
+6. Das Fenster zeigt jetzt, dass es mit LiveSplit und der Regie verbunden ist. **Offen lassen.**
 
 **Regeln für die Wertung:**
 
@@ -133,8 +149,8 @@ Melde dich bei der Regie, sobald alles läuft. Dort sieht man auf der Statusseit
 
 | Feld                | Grün heißt                         |
 | ------------------- | ---------------------------------- |
-| **Bild + Spielton** | Link 1 sendet                      |
-| **Mikrofon**        | Link 2 sendet                      |
+| **Bild + Spielton** | Raum 1 sendet                      |
+| **Mikrofon**        | Raum 2 sendet                      |
 | **LiveSplit**       | Relay läuft und erreicht LiveSplit |
 
 Im Stream steht bei dir „**offline**“ (rot), solange kein Bild ankommt, und „**wartet**“, solange das Bild da ist, aber noch kein Run läuft.
@@ -146,9 +162,9 @@ Im Stream steht bei dir „**offline**“ (rot), solange kein Bild ankommt, und 
 - [ ] Headset auf, Lautsprecher aus
 - [ ] OBS offen, **Virtuelle Kamera gestartet** (Ausgabe: Szene „ueBroadcast“)
 - [ ] Spielton läuft ins Audiokabel (Monitoring „Monitor und Ausgabe“)
-- [ ] **Link 1** offen und gestartet (OBS Virtual Camera + CABLE Output)
-- [ ] **Link 2** offen und gestartet (Mikrofon)
-- [ ] LiveSplit offen, **TCP Server gestartet**
+- [ ] **Raum 1** „SM64 Event GAME GAMESOUND“ offen und gestartet (OBS Virtual Camera + CABLE Output)
+- [ ] **Raum 2** „SM64 Live Event MIC“ offen und gestartet (Mikrofon)
+- [ ] LiveSplit offen, **TCP Server gestartet** (Server Port 16834)
 - [ ] **Split-Relay** offen und verbunden
 - [ ] LAN-Kabel statt WLAN, Downloads und Cloud-Sync pausiert
 
@@ -156,15 +172,17 @@ Im Stream steht bei dir „**offline**“ (rot), solange kein Bild ankommt, und 
 
 ## Wenn etwas nicht klappt
 
-| Problem                                 | Lösung                                                                                                                    |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| „OBS Virtual Camera“ fehlt in der Liste | In OBS _Virtuelle Kamera starten_, dann den VDO.Ninja-Tab neu laden.                                                      |
-| Bild ist schwarz                        | Ausgabetyp der virtuellen Kamera auf **Szene „ueBroadcast“** stellen; prüfen, ob das Spielbild in der Szene sichtbar ist. |
-| Kein Spielton bei der Regie             | OBS-Monitoring-Gerät = „CABLE Input“, Spielquelle auf „Monitor und Ausgabe“; in Link 1 „CABLE Output“ als Audio gewählt?  |
-| Regie hört mich im Spielton             | Mikrofon in OBS auf „Monitor aus“ stellen – es darf nicht ins Kabel.                                                      |
-| Regie hört das Spiel im Mikro           | Kopfhörer statt Lautsprecher benutzen.                                                                                    |
-| Ich höre das Spiel nicht mehr           | Siehe Hinweis „Mit Capture-Karte“ in Schritt 2.                                                                           |
-| Relay findet LiveSplit nicht            | In LiveSplit _Control → Start TCP Server_; LiveSplit vor dem Relay starten.                                               |
-| Chrome fragt nicht nach Kamera/Mikrofon | Auf das Schloss links neben der Adresse klicken → Kamera und Mikrofon **zulassen** → Seite neu laden.                     |
+| Problem                                                               | Lösung                                                                                                                                                                                                         |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| „OBS Virtual Camera“ fehlt in der Liste                               | In OBS _Virtuelle Kamera starten_, dann den VDO.Ninja-Tab neu laden.                                                                                                                                           |
+| Bild ist schwarz                                                      | Ausgabetyp der virtuellen Kamera auf **Szene „ueBroadcast“** stellen; prüfen, ob das Spielbild in der Szene sichtbar ist.                                                                                      |
+| Kein Spielton bei der Regie                                           | OBS-Monitoring-Gerät = „CABLE Input“, Spielquelle auf „Monitor und Ausgabe“; in Raum 1 „CABLE Output“ als Audio gewählt?                                                                                       |
+| Regie hört mich im Spielton                                           | Mikrofon in OBS auf „Monitor aus“ stellen – es darf nicht ins Kabel.                                                                                                                                           |
+| Regie hört das Spiel im Mikro                                         | Kopfhörer statt Lautsprecher benutzen.                                                                                                                                                                         |
+| Ich höre das Spiel nicht mehr                                         | Siehe Hinweis „Mit Capture-Karte“ in Schritt 2.                                                                                                                                                                |
+| Relay findet LiveSplit nicht                                          | In LiveSplit _Control → Start TCP Server_; LiveSplit vor dem Relay starten.                                                                                                                                    |
+| Relay startet nicht, Windows meldet „Teil dieser App wurde blockiert“ | Intelligente App-Steuerung ausschalten: _Windows-Sicherheit → App- & Browsersteuerung → Einstellungen für intelligente App-Steuerung → Aus_ (siehe Schritt 5).                                                 |
+| LiveSplit stürzt bei „Start TCP Server“ ab                            | Port 16834 ist schon belegt – meist durch eine zweite LiveSplit-Instanz im Hintergrund: im Task-Manager alle `LiveSplit.exe` beenden, LiveSplit neu starten. Den Port **nicht** ändern, er muss 16834 bleiben. |
+| Chrome fragt nicht nach Kamera/Mikrofon                               | Auf das Schloss links neben der Adresse klicken → Kamera und Mikrofon **zulassen** → Seite neu laden.                                                                                                          |
 
 Bei allem anderen: kurz in den Runner-Channel schreiben, die Regie hilft.

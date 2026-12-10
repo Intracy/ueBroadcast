@@ -10,7 +10,7 @@
   <a href="docs/KONZEPT.md">📐 Konzept</a>
 </p>
 
-> **Du bist Runner?** Alles, was du einstellen musst – OBS, virtuelles Audiokabel, die zwei VDO.Ninja-Links (Spielbild + Spielton und Mikrofon) und LiveSplit – steht Schritt für Schritt im **[Runner-Setup-Guide](docs/RUNNER-SETUP.md)**.
+> **Du bist Runner?** Alles, was du einstellen musst – OBS, virtuelles Audiokabel, die zwei VDO.Ninja-Räume (Game + Facecam + Spielton und Mikrofon) und LiveSplit – steht Schritt für Schritt im **[Runner-Setup-Guide](docs/RUNNER-SETUP.md)**.
 
 # ueBroadcast
 
