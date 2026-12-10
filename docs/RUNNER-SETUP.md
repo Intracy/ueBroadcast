@@ -61,6 +61,15 @@ Deine eigene Stream-Szene bleibt, wie sie ist. Du kannst parallel selbst streame
 
 ### Spielton ins Audiokabel schicken
 
+Nur dein **Spielton** soll ins Kabel – kein Mikro, kein Discord, keine Musik, keine Alerts. Dein Mikro schickst du getrennt (Schritt 4), damit die Regie beides einzeln regeln kann. Wähle **eine** der beiden Varianten:
+
+| Variante                               | Für wen                                                                                                                                                                                                            |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **A – über das OBS-Monitoring**        | Du nutzt das Audio-Monitoring von OBS bisher **nicht** (du hörst dein Spiel nicht über OBS ab). Ohne Zusatz-Software.                                                                                              |
+| **B – mit dem Plugin „Audio Monitor“** | Du nutzt das Audio-Monitoring schon, z. B. um eine Capture-Karte über OBS zu hören – oder du willst es einfach am bequemsten. Das Plugin schickt eine Quelle direkt ins Kabel, dein Monitoring bleibt, wie es ist. |
+
+#### Variante A – über das OBS-Monitoring
+
 1. OBS → **Einstellungen → Audio → Erweitert → Monitoring-Gerät**:
    - Windows: **„CABLE Input (VB-Audio Virtual Cable)“**
    - macOS: **„BlackHole 2ch“**
@@ -68,9 +77,25 @@ Deine eigene Stream-Szene bleibt, wie sie ist. Du kannst parallel selbst streame
    - **Spielton** (Spielaufnahme, Capture-Karte, Emulator): Audioüberwachung **„Monitor und Ausgabe“**
    - **Mikrofon, Desktop-Audio, Discord, Musik, Alerts:** **„Nur Ausgabe“** bzw. **„Monitor aus“** – die dürfen **nicht** ins Kabel
 
-Jetzt läuft nur dein Spielton ins Kabel. Dein Mikro schickst du getrennt (Schritt 4), damit die Regie beides einzeln regeln kann.
+> **Mit Capture-Karte:** Hörst du das Spiel bisher über das OBS-Monitoring, hörst du es nach der Umstellung nicht mehr – dann nimm besser **Variante B**. Oder unter Windows: _Sound-Einstellungen → Weitere Soundeinstellungen → Aufnahme → „CABLE Output“ → Eigenschaften → Abhören → „Dieses Gerät als Wiedergabequelle verwenden“_ und dort dein Headset wählen.
 
-> **Mit Capture-Karte:** Hörst du das Spiel bisher über das OBS-Monitoring, hörst du es nach der Umstellung nicht mehr. Abhilfe unter Windows: _Sound-Einstellungen → Weitere Soundeinstellungen → Aufnahme → „CABLE Output“ → Eigenschaften → Abhören → „Dieses Gerät als Wiedergabequelle verwenden“_ und dort dein Headset wählen.
+#### Variante B – mit dem Plugin „Audio Monitor“
+
+Das kostenlose OBS-Plugin [Audio Monitor](https://github.com/exeldro/obs-audio-monitor) von Exeldro hängt an eine einzelne Quelle einen Filter, der ihren Ton auf ein beliebiges Audiogerät schickt – hier direkt ins virtuelle Kabel.
+
+1. **Plugin installieren:**
+   - Download auf der [OBS-Forum-Seite des Plugins](https://obsproject.com/forum/resources/audio-monitor.1186/) → _Download_ → die Datei für dein System (Windows oder macOS) wählen.
+   - **OBS vorher schließen**, Installer ausführen, OBS wieder starten.
+2. Im **Audio-Mixer** (oder in der Szene) auf deine **Spielton-Quelle** – Spielaufnahme, Capture-Karte oder Emulator – **Rechtsklick → Filter**.
+3. Unten bei **Audiofilter** auf **„+“** → **„Audio Monitor“** → Name lassen → OK.
+4. Im Filter einstellen (die Felder sind englisch):
+   - **Device:** **„CABLE Input (VB-Audio Virtual Cable)“** (macOS: **„BlackHole 2ch“**)
+   - **Volume:** **100**
+   - **„Volume linked to source volume“:** **aus** – so ändert dein Lautstärkeregler im Stream nichts an dem, was die Regie bekommt
+   - **Mute:** **„Not linked“** – so bekommt die Regie den Spielton auch, wenn du ihn in deinem eigenen Stream stummschaltest
+5. Fertig. **Monitoring-Gerät** und **Audioüberwachung** in OBS lässt du, wie sie sind – an keine andere Quelle kommt dieser Filter.
+
+> Der Filter gehört **nur** auf die Spielton-Quelle. Liegt er auch auf Mikro, Desktop-Audio oder Discord, hört die Regie das im Spielton.
 
 ### Virtuelle Kamera auf die Szene stellen
 
@@ -125,6 +150,9 @@ VDO.Ninja nutzt hier Rauschunterdrückung und Pegelausgleich, das ist gewollt.
 Damit Tabelle, Sterne und Zeiten im Stream automatisch stimmen, schickt das Split-Relay deine LiveSplit-Daten an die Regie.
 
 1. **LiveSplit** öffnen, deine **70-Star-Splits** laden.
+   - **Wichtig – Sterne in die Split-Namen:** Schreib in **jeden Split** die Anzahl Sterne, die du **nach** diesem Split hast, als Zahl – am besten in Klammern, z. B. `BoB (8)`, `WF (15)`, `BitDW (20)` … `BitS (70)`. Auch `WF 15` oder `[15] WF` geht. Nur so kann die Regie deine Sterne richtig zählen – jeder hat eine andere Route.
+   - Ändern: Rechtsklick → **Edit Splits** → Spalte **Segment Name** → speichern.
+   - Steht in einem Split keine passende Zahl (z. B. ein reiner Bowser-Kampf), bleibt der Stand vom Split davor stehen. Die Zahl darf nie kleiner werden als im Split davor.
 2. Server-Port prüfen: In LiveSplit **Rechtsklick → Settings → Server Port** muss **`16834`** stehen – **kein anderer Port**, sonst findet das Relay LiveSplit nicht.
 3. In LiveSplit **Rechtsklick → Control → Start TCP Server**. (Bei jedem LiveSplit-Start wiederholen – oder unter _Settings → Startup Behavior_ „Start TCP Server“ wählen, dann startet er automatisch.)
 4. **[ueBroadcast-Split-Relay.exe](https://github.com/Intracy/uebroadcast/raw/main/runner/ueBroadcast-Split-Relay.exe)** herunterladen und starten.
@@ -161,7 +189,8 @@ Im Stream steht bei dir „**offline**“ (rot), solange kein Bild ankommt, und 
 
 - [ ] Headset auf, Lautsprecher aus
 - [ ] OBS offen, **Virtuelle Kamera gestartet** (Ausgabe: Szene „ueBroadcast“)
-- [ ] Spielton läuft ins Audiokabel (Monitoring „Monitor und Ausgabe“)
+- [ ] Spielton läuft ins Audiokabel (Variante A: Monitoring „Monitor und Ausgabe“ · Variante B: Filter „Audio Monitor“ auf „CABLE Input“)
+- [ ] LiveSplit-Splits tragen die Sternzahl im Namen, z. B. `WF (15)`
 - [ ] **Raum 1** „SM64 Event GAME GAMESOUND“ offen und gestartet (OBS Virtual Camera + CABLE Output)
 - [ ] **Raum 2** „SM64 Live Event MIC“ offen und gestartet (Mikrofon)
 - [ ] LiveSplit offen, **TCP Server gestartet** (Server Port 16834)
@@ -172,17 +201,18 @@ Im Stream steht bei dir „**offline**“ (rot), solange kein Bild ankommt, und 
 
 ## Wenn etwas nicht klappt
 
-| Problem                                                               | Lösung                                                                                                                                                                                                         |
-| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| „OBS Virtual Camera“ fehlt in der Liste                               | In OBS _Virtuelle Kamera starten_, dann den VDO.Ninja-Tab neu laden.                                                                                                                                           |
-| Bild ist schwarz                                                      | Ausgabetyp der virtuellen Kamera auf **Szene „ueBroadcast“** stellen; prüfen, ob das Spielbild in der Szene sichtbar ist.                                                                                      |
-| Kein Spielton bei der Regie                                           | OBS-Monitoring-Gerät = „CABLE Input“, Spielquelle auf „Monitor und Ausgabe“; in Raum 1 „CABLE Output“ als Audio gewählt?                                                                                       |
-| Regie hört mich im Spielton                                           | Mikrofon in OBS auf „Monitor aus“ stellen – es darf nicht ins Kabel.                                                                                                                                           |
-| Regie hört das Spiel im Mikro                                         | Kopfhörer statt Lautsprecher benutzen.                                                                                                                                                                         |
-| Ich höre das Spiel nicht mehr                                         | Siehe Hinweis „Mit Capture-Karte“ in Schritt 2.                                                                                                                                                                |
-| Relay findet LiveSplit nicht                                          | In LiveSplit _Control → Start TCP Server_; LiveSplit vor dem Relay starten.                                                                                                                                    |
-| Relay startet nicht, Windows meldet „Teil dieser App wurde blockiert“ | Intelligente App-Steuerung ausschalten: _Windows-Sicherheit → App- & Browsersteuerung → Einstellungen für intelligente App-Steuerung → Aus_ (siehe Schritt 5).                                                 |
-| LiveSplit stürzt bei „Start TCP Server“ ab                            | Port 16834 ist schon belegt – meist durch eine zweite LiveSplit-Instanz im Hintergrund: im Task-Manager alle `LiveSplit.exe` beenden, LiveSplit neu starten. Den Port **nicht** ändern, er muss 16834 bleiben. |
-| Chrome fragt nicht nach Kamera/Mikrofon                               | Auf das Schloss links neben der Adresse klicken → Kamera und Mikrofon **zulassen** → Seite neu laden.                                                                                                          |
+| Problem                                                               | Lösung                                                                                                                                                                                                             |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| „OBS Virtual Camera“ fehlt in der Liste                               | In OBS _Virtuelle Kamera starten_, dann den VDO.Ninja-Tab neu laden.                                                                                                                                               |
+| Bild ist schwarz                                                      | Ausgabetyp der virtuellen Kamera auf **Szene „ueBroadcast“** stellen; prüfen, ob das Spielbild in der Szene sichtbar ist.                                                                                          |
+| Kein Spielton bei der Regie                                           | Variante A: OBS-Monitoring-Gerät = „CABLE Input“, Spielquelle auf „Monitor und Ausgabe“. Variante B: Filter „Audio Monitor“ auf der Spielquelle, Device „CABLE Input“. In Raum 1 „CABLE Output“ als Audio gewählt? |
+| Regie hört mich im Spielton                                           | Variante A: Mikrofon in OBS auf „Monitor aus“ stellen. Variante B: den Filter „Audio Monitor“ nur auf der Spielquelle – nicht auf Mikro oder Desktop-Audio.                                                        |
+| Regie hört das Spiel im Mikro                                         | Kopfhörer statt Lautsprecher benutzen.                                                                                                                                                                             |
+| Ich höre das Spiel nicht mehr                                         | Siehe Hinweis „Mit Capture-Karte“ in Schritt 2.                                                                                                                                                                    |
+| Relay findet LiveSplit nicht                                          | In LiveSplit _Control → Start TCP Server_; LiveSplit vor dem Relay starten.                                                                                                                                        |
+| Relay startet nicht, Windows meldet „Teil dieser App wurde blockiert“ | Intelligente App-Steuerung ausschalten: _Windows-Sicherheit → App- & Browsersteuerung → Einstellungen für intelligente App-Steuerung → Aus_ (siehe Schritt 5).                                                     |
+| Im Stream stimmen meine Sterne nicht                                  | In LiveSplit die Sternzahl in jeden Split-Namen schreiben, z. B. `CCM (20)` (siehe Schritt 5).                                                                                                                     |
+| LiveSplit stürzt bei „Start TCP Server“ ab                            | Port 16834 ist schon belegt – meist durch eine zweite LiveSplit-Instanz im Hintergrund: im Task-Manager alle `LiveSplit.exe` beenden, LiveSplit neu starten. Den Port **nicht** ändern, er muss 16834 bleiben.     |
+| Chrome fragt nicht nach Kamera/Mikrofon                               | Auf das Schloss links neben der Adresse klicken → Kamera und Mikrofon **zulassen** → Seite neu laden.                                                                                                              |
 
 Bei allem anderen: kurz in den Runner-Channel schreiben, die Regie hilft.
