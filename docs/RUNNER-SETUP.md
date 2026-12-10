@@ -17,6 +17,21 @@ Am Ende schickst du der Regie drei Dinge:
 | **SM64 Event GAME GAMESOUND** | [vdo.ninja/?room=SM64_Event_GAME_GAMESOUND&broadcast&hash=5097](https://vdo.ninja/?room=SM64_Event_GAME_GAMESOUND&broadcast&hash=5097)                 | `SM64`   | **Video:** OBS Virtuelle Kamera (Game-Szene + Facecam aus deinem OBS) · **Audio:** virtuelles Audiokabel mit dem Spielton |
 | **SM64 Live Event MIC**       | [vdo.ninja/?room=SM64_Live_Event_MIC&broadcast&hash=5097&miconlyoption](https://vdo.ninja/?room=SM64_Live_Event_MIC&broadcast&hash=5097&miconlyoption) | `SM64`   | **Audio:** deine Mikrofon-Quelle, kein Bild                                                                               |
 
+### Deine persönlichen Links
+
+Nimm **nur die Zeile mit deinem Namen**. Diese Links enthalten deine feste Kennung, damit dich die Regie auch nach einem Neuladen sofort wiederfindet. Bitte nutze sie statt der allgemeinen Raum-Links oben.
+
+| Nr. | Runner           | Raum 1: Spiel + Spielton                                                                                                         | Raum 2: Mikrofon                                                                                                                        |
+| --- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **Dävid**        | [Raum 1 öffnen](https://vdo.ninja/?room=SM64_Event_GAME_GAMESOUND&broadcast&hash=5097&push=daevid_game&label=D%C3%A4vid)         | [Raum 2 öffnen](https://vdo.ninja/?room=SM64_Live_Event_MIC&broadcast&hash=5097&miconlyoption&push=daevid_mic&label=D%C3%A4vid)         |
+| 2   | **Sephiron**     | [Raum 1 öffnen](https://vdo.ninja/?room=SM64_Event_GAME_GAMESOUND&broadcast&hash=5097&push=sephiron_game&label=Sephiron)         | [Raum 2 öffnen](https://vdo.ninja/?room=SM64_Live_Event_MIC&broadcast&hash=5097&miconlyoption&push=sephiron_mic&label=Sephiron)         |
+| 3   | **Gutelaunetyp** | [Raum 1 öffnen](https://vdo.ninja/?room=SM64_Event_GAME_GAMESOUND&broadcast&hash=5097&push=gutelaunetyp_game&label=Gutelaunetyp) | [Raum 2 öffnen](https://vdo.ninja/?room=SM64_Live_Event_MIC&broadcast&hash=5097&miconlyoption&push=gutelaunetyp_mic&label=Gutelaunetyp) |
+| 4   | **Nerdovernews** | [Raum 1 öffnen](https://vdo.ninja/?room=SM64_Event_GAME_GAMESOUND&broadcast&hash=5097&push=nerdovernews_game&label=Nerdovernews) | [Raum 2 öffnen](https://vdo.ninja/?room=SM64_Live_Event_MIC&broadcast&hash=5097&miconlyoption&push=nerdovernews_mic&label=Nerdovernews) |
+| 5   | **Benji**        | [Raum 1 öffnen](https://vdo.ninja/?room=SM64_Event_GAME_GAMESOUND&broadcast&hash=5097&push=benji_game&label=Benji)               | [Raum 2 öffnen](https://vdo.ninja/?room=SM64_Live_Event_MIC&broadcast&hash=5097&miconlyoption&push=benji_mic&label=Benji)               |
+| 6   | **DWhatever**    | [Raum 1 öffnen](https://vdo.ninja/?room=SM64_Event_GAME_GAMESOUND&broadcast&hash=5097&push=dwhatever_game&label=DWhatever)       | [Raum 2 öffnen](https://vdo.ninja/?room=SM64_Live_Event_MIC&broadcast&hash=5097&miconlyoption&push=dwhatever_mic&label=DWhatever)       |
+| 7   | **Elee**         | [Raum 1 öffnen](https://vdo.ninja/?room=SM64_Event_GAME_GAMESOUND&broadcast&hash=5097&push=elee_game&label=Elee)                 | [Raum 2 öffnen](https://vdo.ninja/?room=SM64_Live_Event_MIC&broadcast&hash=5097&miconlyoption&push=elee_mic&label=Elee)                 |
+| 8   | **Faister**      | [Raum 1 öffnen](https://vdo.ninja/?room=SM64_Event_GAME_GAMESOUND&broadcast&hash=5097&push=faister_game&label=Faister)           | [Raum 2 öffnen](https://vdo.ninja/?room=SM64_Live_Event_MIC&broadcast&hash=5097&miconlyoption&push=faister_mic&label=Faister)           |
+
 > **Raum-Links, Passwort und Relay-Code nicht weitergeben**, nicht im Stream zeigen und nicht in den Chat posten.
 
 ---
@@ -111,9 +126,9 @@ So sieht die Regie immer deine Game-Szene mit Facecam – auch wenn du in deinem
 ## Schritt 3 – VDO.Ninja-Raum 1: Game + Facecam + Spielton
 
 **Raum:** SM64 Event GAME GAMESOUND · **Passwort:** `SM64`
-**Link:** <https://vdo.ninja/?room=SM64_Event_GAME_GAMESOUND&broadcast&hash=5097>
+**Link:** dein persönlicher Link „Raum 1“ aus der [Übersicht oben](#deine-persönlichen-links)
 
-1. Den Link in **Chrome oder Edge** öffnen (eigenes Fenster, nicht nur ein Tab).
+1. Deinen Raum-1-Link in **Chrome oder Edge** öffnen (eigenes Fenster, nicht nur ein Tab).
 2. Fragt VDO.Ninja nach dem Passwort: **`SM64`** eingeben. Fragt es nach einem Namen: deinen **Runner-Namen**.
 3. Bei der Abfrage den Zugriff auf Kamera und Mikrofon **erlauben**.
 4. Auswählen:
@@ -130,9 +145,9 @@ So sieht die Regie immer deine Game-Szene mit Facecam – auch wenn du in deinem
 ## Schritt 4 – VDO.Ninja-Raum 2: Mikrofon
 
 **Raum:** SM64 Live Event MIC · **Passwort:** `SM64`
-**Link:** <https://vdo.ninja/?room=SM64_Live_Event_MIC&broadcast&hash=5097&miconlyoption>
+**Link:** dein persönlicher Link „Raum 2“ aus der [Übersicht oben](#deine-persönlichen-links)
 
-1. Den Link in einem **zweiten Fenster** öffnen.
+1. Deinen Raum-2-Link in einem **zweiten Fenster** öffnen.
 2. Passwort **`SM64`** bzw. deinen **Runner-Namen** eingeben, falls danach gefragt wird.
 3. **Audio:** deine **Mikrofon-Quelle** wählen (Headset- bzw. Stream-Mikrofon). Ein Bild sendest du hier nicht.
 4. Auf **Start** bzw. **Raum betreten** klicken.
