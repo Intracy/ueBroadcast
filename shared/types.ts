@@ -53,6 +53,11 @@ export interface LayoutDef {
   hostSlot?: string;
   /** Keine Logos (Event, Veranstalter) in der freien Fläche – sie bleibt leer */
   noLogos?: boolean;
+  /**
+   * Eigene OBS-Quellen (z. B. eine Chat-Browserquelle), die nur in diesem Layout zu sehen sind. Die Quelle legt man
+   * einmal in eine der Programm-Szenen; ueBroadcast übernimmt sie in die andere und blendet sie je nach Layout ein.
+   */
+  obsSources?: string[];
 }
 
 /** Belegung eines Layouts: Slot-ID → Feed-ID */

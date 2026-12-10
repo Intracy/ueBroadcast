@@ -31,6 +31,8 @@ export interface ObsSetupSpec {
   extraSources: string[];
   /** Name der festen Kommentar-Szene in OBS (wird in die Programm-Szenen eingebettet) */
   commentaryScene?: string | null;
+  /** Eigene OBS-Quellen, die nur in bestimmten Layouts zu sehen sind (siehe LayoutDef.obsSources) */
+  layoutSources?: string[];
 }
 
 type Req = { requestType: string; requestData?: Record<string, unknown> };
@@ -115,6 +117,8 @@ export class ObsController extends EventEmitter {
   private duckFilters = new Map<string, string>();
   /** Audiospuren, auf denen eine Runner-Quelle zu hören ist, wenn sie offen ist (aus OBS übernommen). */
   private onTracks = new Map<string, Tracks>();
+  /** Layout-Quellen, die schon als fehlend gemeldet wurden (nicht bei jedem Take erneut) */
+  private missingLayoutSources = new Set<string>();
   private reconnectTimer: NodeJS.Timeout | null = null;
   private stopped = false;
 
@@ -871,6 +875,19 @@ export class ObsController extends EventEmitter {
         });
       }
     }
+    // Eigene Quellen, die nur in bestimmten Layouts zu sehen sind (z. B. der Chat in „Haupt + 1“)
+    for (const name of this.spec.layoutSources ?? []) {
+      const itemId = await this.ensureProgramItem(target, name);
+      if (itemId === null) continue;
+      requests.push({
+        requestType: 'SetSceneItemEnabled',
+        requestData: {
+          sceneName: target,
+          sceneItemId: itemId,
+          sceneItemEnabled: !fullHost && (layout.obsSources ?? []).includes(name),
+        },
+      });
+    }
     await this.batch(requests);
     if (this.status.studioMode) {
       await this.call('SetCurrentPreviewScene', { sceneName: target });
@@ -878,6 +895,47 @@ export class ObsController extends EventEmitter {
     } else {
       await this.call('SetCurrentProgramScene', { sceneName: target });
     }
+  }
+
+  /**
+   * Szenen-Element einer eigenen Quelle in der Programm-Szene. Fehlt es dort, aber liegt es in der anderen
+   * Programm-Szene (dort hat man es eingerichtet), wird es mit gleicher Position und Größe übernommen –
+   * ganz oben, damit es nicht unter dem Overlay verschwindet. null: in keiner der beiden Szenen.
+   */
+  private async ensureProgramItem(scene: string, sourceName: string): Promise<number | null> {
+    const idIn = (sceneName: string) =>
+      this.call<{ sceneItemId: number }>('GetSceneItemId', { sceneName, sourceName }).then(
+        (r) => r.sceneItemId,
+        () => null,
+      );
+    const own = await idIn(scene);
+    if (own !== null) return own;
+    const other = scene === SCENE_A ? SCENE_B : SCENE_A;
+    const otherId = await idIn(other);
+    if (otherId === null) {
+      if (!this.missingLayoutSources.has(sourceName)) {
+        this.missingLayoutSources.add(sourceName);
+        this.emit('log', `Quelle „${sourceName}“ fürs Layout nicht in „${SCENE_A}“ oder „${SCENE_B}“ gefunden`);
+      }
+      return null;
+    }
+    const { sceneItemTransform } = await this.call<{ sceneItemTransform: Record<string, unknown> }>(
+      'GetSceneItemTransform',
+      { sceneName: other, sceneItemId: otherId },
+    );
+    const { sceneItemId } = await this.call<{ sceneItemId: number }>('CreateSceneItem', {
+      sceneName: scene,
+      sourceName,
+      sceneItemEnabled: false,
+    });
+    // Nur setzbare Werte übernehmen (Breite/Höhe ergeben sich aus Quelle und Skalierung)
+    const { width: _w, height: _h, sourceWidth: _sw, sourceHeight: _sh, ...transform } = sceneItemTransform ?? {};
+    await this.call('SetSceneItemTransform', { sceneName: scene, sceneItemId, sceneItemTransform: transform });
+    const { sceneItems } = await this.call<{ sceneItems: unknown[] }>('GetSceneItemList', { sceneName: scene });
+    await this.call('SetSceneItemIndex', { sceneName: scene, sceneItemId, sceneItemIndex: sceneItems.length - 1 });
+    this.itemIds.set(`${scene}|${sourceName}`, sceneItemId);
+    this.emit('log', `Quelle „${sourceName}“ nach „${scene}“ übernommen`);
+    return sceneItemId;
   }
 
   /** Liegt die Quelle/Szene in beiden Programm-Szenen? */

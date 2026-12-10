@@ -64,6 +64,19 @@ function fakeObs() {
           .push({ sceneItemId: id, sourceName: d.sourceName, enabled: d.sceneItemEnabled ?? true, transform: {} });
         return { sceneItemId: id };
       }
+      case 'GetSceneItemId': {
+        const it = scenes.get(d.sceneName)?.find((i) => i.sourceName === d.sourceName);
+        if (!it) throw new Error('kein Element');
+        return { sceneItemId: it.sceneItemId };
+      }
+      case 'GetSceneItemTransform':
+        return {
+          sceneItemTransform: {
+            ...scenes.get(d.sceneName)!.find((i) => i.sceneItemId === d.sceneItemId)!.transform,
+            width: 1,
+            height: 1,
+          },
+        };
       case 'SetSceneItemEnabled':
         scenes.get(d.sceneName)!.find((i) => i.sceneItemId === d.sceneItemId)!.enabled = d.sceneItemEnabled;
         return {};
@@ -354,6 +367,55 @@ describe('OBS: Kommentar-Szene läuft dauerhaft', () => {
     await obs.applyProgram(single, comp, null);
     expect(item(fake.program())).toMatchObject({ enabled: true });
     expect(item(fake.program()).transform.positionX).toBeGreaterThanOrEqual(1920);
+    obs.stop();
+    fake.wss.close();
+  });
+});
+
+describe('OBS: Quellen nur in einem Layout', () => {
+  it('zeigt den Chat nur in „Haupt + 1“ und übernimmt ihn in die andere Programm-Szene', async () => {
+    const fake = fakeObs();
+    await new Promise((r) => fake.wss.once('listening', r));
+    const port = (fake.wss.address() as AddressInfo).port;
+    const obs = new ObsController(`ws://127.0.0.1:${port}`);
+    obs.setSpec({
+      feeds: [{ id: 'r1', label: 'Eins', source: { kind: 'browser', url: 'https://vdo.ninja/?view=a' } }],
+      overlayUrl: 'http://x/overlay.html?view=program',
+      extraSources: [],
+      layoutSources: ['Chat'],
+    });
+    obs.start();
+    for (let i = 0; i < 50 && !obs.status.connected; i++) await new Promise((r) => setTimeout(r, 50));
+    await obs.setup();
+    // Chat von Hand nur in Programm B gelegt
+    fake.addInput('ueB Programm B', 'Chat', 'browser_source');
+    Object.assign(fake.scenes.get('ueB Programm B')!.at(-1)!.transform, {
+      positionX: 1500,
+      positionY: 20,
+      scaleX: 0.5,
+    });
+    const chat = (scene: string) => fake.scenes.get(scene)!.find((i) => i.sourceName === 'Chat');
+    const haupt1 = {
+      id: 'featured1',
+      name: 'Haupt + 1',
+      slots: [{ id: 'main', x: 0, y: 0, w: 0.75, h: 0.75 }],
+      obsSources: ['Chat'],
+    } as any;
+    const single = { id: 'single', name: 'Einzel', slots: [{ id: 'main', x: 0, y: 0, w: 1, h: 1 }] } as any;
+    const comp = (layoutId: string) => ({ layoutId, slots: { main: 'r1' } }) as any;
+
+    await obs.applyProgram(haupt1, comp('featured1'), null);
+    const shown = chat(fake.program())!;
+    expect(shown.enabled).toBe(true);
+    expect(shown.transform).toMatchObject({ positionX: 1500, positionY: 20, scaleX: 0.5 });
+    expect(shown.transform.width).toBeUndefined();
+    // Ganz oben, über dem Overlay
+    expect(fake.scenes.get(fake.program())!.at(-1)!.sourceName).toBe('Chat');
+
+    await obs.applyProgram(single, comp('single'), null);
+    expect(chat(fake.program())!.enabled).toBe(false);
+    await obs.applyProgram(haupt1, comp('featured1'), null);
+    expect(chat(fake.program())!.enabled).toBe(true);
     obs.stop();
     fake.wss.close();
   });

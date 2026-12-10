@@ -202,6 +202,7 @@ export class Production extends EventEmitter {
       backgroundUrl: `${this.deps.publicUrl}/overlay.html?view=background`,
       extraSources: this.config.obs?.extraSources ?? [],
       commentaryScene: this.commentary?.obsScene ?? null,
+      layoutSources: [...new Set(this.layouts.flatMap((l) => l.obsSources ?? []))],
     });
     this.timers.push(setInterval(() => void this.pollFeeds(), 3000));
     this.timers.push(setInterval(() => this.expirePresence(), 10_000));
