@@ -26,7 +26,7 @@ import (
 	"time"
 )
 
-const version = "1.0"
+const version = "1.1"
 
 type snapshot struct {
 	Phase      string `json:"phase"`
@@ -63,6 +63,10 @@ func main() {
 		if b, err := os.ReadFile(store); err == nil {
 			code = strings.TrimSpace(string(b))
 		}
+		// Gespeicherten Code zeigen und kurz die Möglichkeit geben, einen anderen einzufügen
+		if code != "" {
+			code = offerNewCode(code)
+		}
 	}
 	if code == "" {
 		code = askCode()
@@ -75,7 +79,7 @@ func main() {
 		_ = os.WriteFile(store, []byte(code), 0o600)
 	}
 	fmt.Printf("Runner: %s · Regie: %s\n", feed, endpoint.Host)
-	fmt.Println("(Anderen Code verwenden: Programm mit --reset starten.)")
+	fmt.Println("(Anderen Code verwenden: Programm neu starten und beim Start den neuen Code einfügen.)")
 	fmt.Println()
 
 	run(endpoint.String(), *lsAddr, store)
@@ -91,11 +95,54 @@ func codeFile() string {
 	return filepath.Join(dir, "ueBroadcast", "relay-code.txt")
 }
 
+// Eine Eingabe für das ganze Programm: Zeilen kommen über einen Kanal (so lässt sich mit Zeitlimit warten).
+var stdinLines = func() <-chan string {
+	ch := make(chan string)
+	go func() {
+		r := bufio.NewReader(os.Stdin)
+		for {
+			line, err := r.ReadString('\n')
+			ch <- strings.TrimSpace(line)
+			if err != nil {
+				close(ch)
+				return
+			}
+		}
+	}()
+	return ch
+}()
+
+func readLine() string {
+	return <-stdinLines
+}
+
 func askCode() string {
 	fmt.Println("Füge deinen persönlichen Relay-Code ein (Rechtsklick ins Fenster) und drücke Enter:")
 	fmt.Print("> ")
-	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-	return strings.TrimSpace(line)
+	return readLine()
+}
+
+// offerNewCode zeigt den gespeicherten Code und wartet kurz: Enter oder nichts tun = weiter damit,
+// einen neuen Code einfügen + Enter = den neuen verwenden (und speichern).
+func offerNewCode(saved string) string {
+	const wait = 15
+	who := "unbekannt"
+	if u, feed, err := checkCode(saved); err == nil {
+		who = fmt.Sprintf("%s · %s", feed, u.Host)
+	}
+	fmt.Printf("Gespeicherter Code: %s\n", who)
+	fmt.Printf("Anderen Code verwenden? Jetzt einfügen (Rechtsklick ins Fenster) und Enter drücken.\n")
+	fmt.Printf("Sonst geht es in %d Sekunden mit dem gespeicherten Code weiter (oder gleich mit Enter).\n> ", wait)
+	select {
+	case line, ok := <-stdinLines:
+		fmt.Println()
+		if ok && line != "" {
+			return line
+		}
+	case <-time.After(wait * time.Second):
+		fmt.Println()
+	}
+	return saved
 }
 
 func checkCode(code string) (*url.URL, string, error) {
@@ -119,7 +166,7 @@ func fail(msg, store string) {
 	fmt.Println("FEHLER: " + msg)
 	fmt.Println()
 	fmt.Println("Enter drücken zum Beenden …")
-	_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
+	_ = readLine()
 	os.Exit(1)
 }
 
