@@ -305,7 +305,7 @@ Die Vorlage ist [`productions/sm64-marathon.json`](productions/sm64-marathon.jso
 5. **Split-Relay (LiveSplit):** ueBroadcast öffnet neben der Regie einen zweiten Port nur für Split-Daten (`UEB_PORT + 1`, also 4401; `UEB_RELAY_PORT=0` schaltet ihn ab). Über ihn ist nichts anderes erreichbar.
    - Diesen Port aus dem Internet erreichbar machen, am einfachsten mit [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) auf dem Rechner mit ueBroadcast: `tailscale funnel --bg 4401`. Die angezeigte Adresse (`https://<rechner>.<tailnet>.ts.net`) unter **Einstellungen → Produktion → Split-Relay der Runner** eintragen.
    - Danach zeigt jeder Runner unter **Einstellungen → Runner** seinen persönlichen Relay-Code (`https://…/run/r01?t=…`). Der Schlüssel gilt nur für diesen Runner; ein anderes Geheimnis unter „Eigenes Geheimnis“ macht alle Codes ungültig.
-   - Beim Runner: LiveSplit → Rechtsklick → Control → **Start TCP Server**, dann [`runner/ueBroadcast-Split-Relay.exe`](runner/ueBroadcast-Split-Relay.exe) starten und einmal den Code einfügen. Ohne Windows-Programm geht auch `node tools/split-relay.mjs --code <Relay-Code>`.
+   - Beim Runner: LiveSplit → Rechtsklick → Control → **Start TCP Server**, dann [`runner/ueBroadcast-Split-Relay.zip`](runner/ueBroadcast-Split-Relay.zip) entpacken, die .exe darin starten und einmal den Code einfügen. Ohne Windows-Programm geht auch `node tools/split-relay.mjs --code <Relay-Code>`.
    - Das Relay schickt Timer, Split-Nummer und den Split-Namen aus den eigenen Splits des Runners. Die Sternzahl schätzt ueBroadcast aus der Split-Nummer anhand der Kategorie-Route (`formatConfig.splits`, Standard: 17 Splits für 70 Star) – bei stark abweichenden Split-Dateien stimmt sie nur ungefähr. Fällt ein Relay aus, bedient die Regie den Run im Reiter „Runs & Tabelle“ von Hand.
 6. **Wertung** und **Simulationsmodus** unter **Einstellungen → Produktion** festlegen. Für das echte Event die Simulation ausschalten; mit Simulation lässt sich auch mit echtem OBS proben.
 
@@ -365,7 +365,7 @@ web/src/
 shared/            Typen und Helfer für Server und Browser
 productions/       Produktionen (eine JSON-Datei je Produktion)
 tools/             Split-Relay (Node.js), Generatoren für Farben und Symbole
-runner/            Für die Runner: Split-Relay für Windows (ueBroadcast-Split-Relay.exe)
+runner/            Für die Runner: Split-Relay für Windows (ueBroadcast-Split-Relay.exe, als ZIP mit Kurzanleitung)
 launcher/          Quellcode der Windows-Programme (Starter, Split-Relay; Go)
 nas/               Installations- und Update-Skript für die Synology (Aufgabenplaner)
 ```

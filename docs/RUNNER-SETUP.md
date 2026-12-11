@@ -170,7 +170,7 @@ Damit Tabelle, Sterne und Zeiten im Stream automatisch stimmen, schickt das Spli
    - Steht in einem Split keine passende Zahl (z. B. ein reiner Bowser-Kampf), bleibt der Stand vom Split davor stehen. Die Zahl darf nie kleiner werden als im Split davor.
 2. Server-Port prüfen: In LiveSplit **Rechtsklick → Settings → Server Port** muss **`16834`** stehen – **kein anderer Port**, sonst findet das Relay LiveSplit nicht.
 3. In LiveSplit **Rechtsklick → Control → Start TCP Server**. (Bei jedem LiveSplit-Start wiederholen – oder unter _Settings → Startup Behavior_ „Start TCP Server“ wählen, dann startet er automatisch.)
-4. **[ueBroadcast-Split-Relay.exe](https://github.com/Intracy/uebroadcast/raw/main/runner/ueBroadcast-Split-Relay.exe)** herunterladen und starten.
+4. **[ueBroadcast-Split-Relay.zip](https://github.com/Intracy/uebroadcast/raw/main/runner/ueBroadcast-Split-Relay.zip)** herunterladen, entpacken (Rechtsklick → _Alle extrahieren_) und `ueBroadcast-Split-Relay.exe` im entpackten Ordner starten.
    - Windows-Warnung „Der Computer wurde durch Windows geschützt“: _Weitere Informationen → Trotzdem ausführen_.
    - **Windows 11: Intelligente App-Steuerung (Smart App Control) muss aus sein**, sonst blockiert Windows das Relay ohne „Trotzdem ausführen“-Knopf. So geht's: _Start → **Windows-Sicherheit** → **App- & Browsersteuerung** → **Einstellungen für intelligente App-Steuerung** → **Aus**_. Steht dort schon „Aus“, musst du nichts tun.
    - Achtung: Je nach Windows-Stand lässt sich die intelligente App-Steuerung danach nur mit einem Zurücksetzen von Windows wieder einschalten. Windows zeigt das beim Ausschalten an.
