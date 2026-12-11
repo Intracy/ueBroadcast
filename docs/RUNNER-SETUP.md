@@ -175,6 +175,7 @@ Damit Tabelle, Sterne und Zeiten im Stream automatisch stimmen, schickt das Spli
    - **Windows 11: Intelligente App-Steuerung (Smart App Control) muss aus sein**, sonst blockiert Windows das Relay ohne „Trotzdem ausführen“-Knopf. So geht's: _Start → **Windows-Sicherheit** → **App- & Browsersteuerung** → **Einstellungen für intelligente App-Steuerung** → **Aus**_. Steht dort schon „Aus“, musst du nichts tun.
    - Achtung: Je nach Windows-Stand lässt sich die intelligente App-Steuerung danach nur mit einem Zurücksetzen von Windows wieder einschalten. Windows zeigt das beim Ausschalten an.
 5. Beim ersten Start fragt das Relay nach deinem **Relay-Code** – den Code aus der Nachricht (Punkt 3) einfügen, Enter.
+   - **Code ändern** (z. B. neuer Code von der Regie): Relay neu starten. Es zeigt den gespeicherten Code und wartet 15 Sekunden – jetzt den neuen Code einfügen und Enter drücken. Nichts tun oder Enter = weiter mit dem gespeicherten Code.
 6. Das Fenster zeigt jetzt, dass es mit LiveSplit und der Regie verbunden ist. **Offen lassen.**
 
 **Regeln für die Wertung:**
